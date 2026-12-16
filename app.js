@@ -298,7 +298,7 @@
   var dlg = $("dialog");
   var key = "chocomoney.note.v1";
   var data = JSON.parse(localStorage.getItem(key) || "[]");
-  var demo = !data.length;
+  var demo = false;
   var tab = 0;
   var month = "";
   var find = "";
@@ -1091,13 +1091,19 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     let a = projected.filter((r) => !month || month === r.m), total = sum(a), books = group(a.map((r) => ({ ...r, work: workName(r) })), "work"), src = group(a, "s"), pos = src.reduce((n, [s, v]) => n + Math.max(v, 0), 0), start = 0;
     let series = Array.from({ length: 6 }, (_, i) => offset(month || current, i - 5)).map((m) => [m, sum(projected.filter((r) => r.m === m))]), max = Math.max(1, ...series.map((x) => Math.abs(x[1])));
     document.querySelectorAll("nav button").forEach((el, i) => el.classList.toggle("on", i === tab));
-    document.querySelectorAll(".toggle button").forEach((el, i) => el.classList.toggle("on", i === +!demo));
+    document.querySelectorAll(".toggle button").forEach(el => {
+      const active = el.dataset.mode === (demo ? "sample" : "mine");
+      el.classList.toggle("on", active);
+      el.setAttribute("aria-pressed", String(active));
+    });
     if (tab === 2) {
       taxPage();
       icons();
       return;
     }
-    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=camera></i>사진 찍기</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 가져와 보세요</h2><p class=muted>쓰던 엑셀이나 CSV를 그대로 가져오세요. 여러 시트와 월별 가로표도 읽어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid><section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${month.slice(0, 4)}년 ${+month.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${books.length}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>
+    const displayMonth = month || current;
+    const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${books.length}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
+    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=camera></i>사진 찍기</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 사진을 찍어 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
 <section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
 ${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}</section>

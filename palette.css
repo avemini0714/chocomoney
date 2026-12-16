@@ -223,3 +223,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #installGuide summary{font-weight:700}
 #installGuide p{margin:8px 0}
 #installApp{margin-top:8px}
+.firstUse .empty{padding:24px 14px;align-content:center;word-break:keep-all}
+.firstUse .empty:only-child{grid-column:1/-1}
+.firstUse .empty button{margin:16px auto 0}
