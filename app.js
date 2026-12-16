@@ -1265,16 +1265,96 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   var url;
   var title = (t) => `<div class=row><h2>${t}</h2><button class=plain aria-label="닫기" onclick="this.closest('dialog').close()"><i data-lucide=x></i></button></div>`;
   var replaceId = null;
+  function pickWorkbook(){
+    const input=document.createElement("input");
+    input.type="file";
+    input.accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    input.onchange=async()=>{
+      const f=input.files[0];
+      if(!f||!dlg.open)return;
+      const viewer=document.createElement("dialog");
+      viewer.className="bookViewer";
+      viewer.innerHTML=title("엑셀 미리보기")+`<b>${esc(f.name)}</b><p role="status">파일을 읽고 있어요…</p>`;
+      document.body.append(viewer);
+      viewer.onclose=()=>viewer.remove();
+      viewer.showModal();
+      icons();
+      const status=viewer.querySelector("p");
+      try{
+        const buf=await f.arrayBuffer();
+        if(!viewer.open)return;
+        if(/\.xlsx$/i.test(f.name)&&new DataView(buf).getUint16(0)!==0x504b)throw Error();
+        const book=workbookFor(f,buf);
+        if(!book.SheetNames.length)throw Error();
+        status.textContent="미리보기만 하면 저장되지 않아요. 수식은 파일에 저장된 결과를 보여줘요.";
+        viewer.insertAdjacentHTML("beforeend",`
+          <label>시트 선택<select id="bookSheet">${book.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}${book.Workbook?.Sheets?.[i]?.Hidden?" (숨김)":""}</option>`).join("")}</select></label>
+          <div class="bookGrid" tabindex="0" aria-label="엑셀 내용"></div>
+          <div class="bookPages"></div>
+          <div class="row wrap"><button id="bookClose">닫기</button><button class="primary" id="bookUse">정산서로 가져오기</button></div>`);
+        const select=viewer.querySelector("select"),grid=viewer.querySelector(".bookGrid"),pages=viewer.querySelector(".bookPages");
+        select.selectedIndex=Math.max(0,book.SheetNames.findIndex((_,i)=>!book.Workbook?.Sheets?.[i]?.Hidden));
+        function draw(row=0,col=0){
+          const ws=book.Sheets[book.SheetNames[select.selectedIndex]];
+          grid.replaceChildren();pages.replaceChildren();
+          if(!ws?.["!ref"]){grid.textContent="빈 시트예요.";return}
+          const {e}=XLSX.utils.decode_range(ws["!ref"]);
+          const last=Math.min(row+99,e.r),right=Math.min(col+29,e.c);
+          let html="<table><thead><tr><th></th>";
+          for(let c=col;c<=right;c++)html+="<th>"+XLSX.utils.encode_col(c)+"</th>";
+          html+="</tr></thead><tbody>";
+          const merged=new Map();
+          for(const m of ws["!merges"]||[]){
+            const top=Math.max(row,m.s.r),left=Math.max(col,m.s.c);
+            const bottom=Math.min(last,m.e.r),end=Math.min(right,m.e.c);
+            if(top>bottom||left>end)continue;
+            for(let r=top;r<=bottom;r++)for(let c=left;c<=end;c++)
+              merged.set(r+","+c,r===top&&c===left?{start:m.s,rows:bottom-top+1,cols:end-left+1}:null);
+          }
+          for(let r=row;r<=last;r++){
+            html+="<tr><th>"+(r+1)+"</th>";
+            for(let c=col;c<=right;c++){
+              const m=merged.get(r+","+c);
+              if(m===null)continue;
+              const cell=ws[XLSX.utils.encode_cell(m?.start||{r,c})];
+              const value=cell?.f&&cell.v==null?"결과 없음":cell?XLSX.utils.format_cell(cell):"";
+              html+=`<td class="${cell?.t==="n"?"numeric":""}" colspan="${m?.cols||1}" rowspan="${m?.rows||1}">${esc(value)}</td>`;
+            }
+            html+="</tr>";
+          }
+          grid.innerHTML=html+"</tbody></table>";
+          grid.scrollTo(0,0);
+          function nav(label,r,c){
+            const b=document.createElement("button");b.textContent=label;
+            b.onclick=()=>draw(r,c);pages.append(b);
+          }
+          if(row)nav("이전 행",row-100,col);
+          pages.append(`${row+1}–${last+1} / ${e.r+1}행`);
+          if(last<e.r)nav("다음 행",row+100,col);
+          if(col)nav("이전 열",row,col-30);
+          if(right<e.c)nav("다음 열",row,col+30);
+        }
+        select.onchange=()=>draw();
+        viewer.querySelector("#bookClose").onclick=()=>viewer.close();
+        viewer.querySelector("#bookUse").onclick=()=>{viewer.close();loadFile(f)};
+        draw();
+      }catch{
+        status.textContent="엑셀을 열 수 없어요. 파일이 손상됐거나 암호가 걸려 있는지 확인해 주세요.";
+      }
+    };
+    input.click();
+  }
   function upload(id = null, camera = false) {
     const oldPens=new Set(id?data.filter(r=>r.id===id).map(penOf):[]);
     if(oldPens.size>1&&!confirm("여러 필명의 내역이 함께 교체돼요. 새 파일에 필명 열이 없으면 기존 필명 구분이 사라져요. 계속할까요?"))return;
     replaceId = id;
-    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `${dateNotice}<p class=hint>정산서의 지급일을 입금월로 사용해요. 실제 입금일이 다르면 자동 기록을 끄고 확인하세요. 중복은 건너뛰어요. 필명이나 분야를 지정하려면 파일 선택 전에 입력해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p>${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>엑셀·CSV 자동 기록</label>':""}
+    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<button id=bookPick>엑셀 미리보기 (.xlsx)</button>${dateNotice}<p class=hint>정산서의 지급일을 입금월로 사용해요. 실제 입금일이 다르면 자동 기록을 끄고 확인하세요. 중복은 건너뛰어요. 필명이나 분야를 지정하려면 파일 선택 전에 입력해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p>${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>엑셀·CSV 자동 기록</label>':""}
     ${!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>이 페이지를 열어 둔 동안 선택한 파일 하나의 저장 내용을 반영해요. 새로고침하면 연결이 끝나요.</p>':""}
     <label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
     dlg.showModal();
     icons();
     dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
+    $("#bookPick").onclick=pickWorkbook;
     if($("#linkFile"))$("#linkFile").onclick=async()=>{
       try{
         const [handle]=await window.showOpenFilePicker({types:[{description:"엑셀·CSV",accept:{"application/vnd.ms-excel":[".xls",".xlsx",".csv"]}}]});

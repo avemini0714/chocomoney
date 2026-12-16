@@ -248,3 +248,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(max-width:720px){.penBar{gap:6px}.penBar label{width:100%}.penBar select{flex:1;min-width:0}.penBar small{font-size:12px}}
 #importNotice{flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}#importNotice button{padding:6px 10px;font-size:13px}
 #importNotice[hidden]{display:none}
+#bookPick{margin:12px 0 0;width:100%;background:var(--hint);color:var(--ink)}
+dialog.bookViewer{width:min(1100px,96%);max-height:94dvh;overflow:auto}
+.bookViewer> b{display:block;margin:12px 0;overflow-wrap:anywhere}
+.bookViewer p,.bookPages{font-size:13px;color:var(--quiet)}
+.bookGrid{overflow:auto;max-height:48vh;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.bookGrid table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
+.bookGrid :is(th,td){padding:8px 12px;white-space:pre-wrap;max-width:300px;min-width:55px;text-align:left;font-size:13px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.bookGrid td.numeric{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.bookGrid th{background:var(--hint);color:var(--ink);text-align:center;position:sticky;left:0;min-width:34px}
+.bookGrid thead th{top:0;left:auto;z-index:1}
+.bookGrid thead th:first-child{left:0;z-index:2}
+.bookPages{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.bookPages button{font-size:12px;padding:6px 8px}
