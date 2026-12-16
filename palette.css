@@ -240,3 +240,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 }
 @keyframes pointUp{0%,100%{transform:translateY(0)}45%{transform:translateY(-5px)}}
 @keyframes sampleRing{0%,100%{box-shadow:0 0 0 0 #7f050800}45%{box-shadow:0 0 0 3px #7f050843}}
+#penControls{width:min(1120px,92%);margin:18px auto 0}
+.penBar,.penBar label{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}
+.penBar label{color:var(--ink);font-weight:700;font-size:14px}
+.penBar select{width:clamp(150px,38vw,245px);margin:0;border-radius:12px;padding:9px 12px;font-weight:700;text-overflow:ellipsis}
+.penBar small{line-height:1.5}
+@media(max-width:720px){.penBar{gap:6px}.penBar label{width:100%}.penBar select{flex:1;min-width:0}.penBar small{font-size:12px}}

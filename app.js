@@ -478,6 +478,35 @@
     return [...map].sort((a2, b) => b[1] - a2[1]);
   }
   var rows = () => demo ? sample : data;
+  let pen = null;
+  const penOf = r => r.pen || "";
+  const scoped = () => !demo && tab !== 2 && pen !== null;
+  const matchesPen = r => !scoped() || penOf(r) === pen;
+  const pens = () => [...new Set(data.map(penOf))].sort((a,b)=>a.localeCompare(b,"ko"));
+  function penField(value = pen || "") {
+    return `<label>필명 (선택)<input name="pen" list="penNames" autocomplete="off" placeholder="기존 필명 선택 또는 새 필명 입력" value="${esc(value)}"></label>
+      <datalist id="penNames">${opts(pens().filter(Boolean))}</datalist>`;
+  }
+  function penBar(){
+    if(demo)return "";
+    if(tab===2)return '<p class=hint>종소세 대조는 모든 필명을 합산해요.</p>';
+    return `<div class="penBar"><label>필명별 보기<select id="penFilter"><option value="-1">전체 필명</option>
+      ${pens().map((name,i)=>`<option value="${i}" ${name===pen?"selected":""}>${esc(name||"필명 미지정")}</option>`).join("")}</select></label>
+      <small>${scoped()?"입금 확인과 이월금 관리는 ‘전체 필명’에서 할 수 있어요.":"직접 입력이나 가져오기에서 새 필명을 등록할 수 있어요."}</small></div>`;
+  }
+  window.assignPen = () => {
+    const targets=new Set(filtered);
+    dlg.innerHTML=title("검색 결과 필명 변경")+`<form id=assign><p class=hint>현재 검색 결과 ${targets.size}건 모두에 적용해요. 비워 두면 필명 미지정으로 바뀌어요.</p>${penField()}<button class="primary right">적용</button></form>`;
+    $("#assign").onsubmit=e=>{
+      e.preventDefault();
+      const name=e.target.elements.pen.value.trim();
+      if(!confirm(targets.size+"건의 필명을 "+(name||"미지정")+"으로 변경할까요?"))return;
+      if(persist(data.map(r=>targets.has(r)?{...r,pen:name}:r))){
+        dlg.close(); pen=name; find=""; render();
+      }
+    };
+    dlg.showModal();
+  };
   var opts = (list, val) => list.map((x) => `<option ${x === val ? "selected" : ""}>${esc(x)}</option>`).join("");
   var labels = { out: "다음 달로 이월", paid: "이월금 수령", mg: "MG 수령", md: "MG 차감", adv: "선인세 수령", ad: "선인세 차감" };
   var keys = Object.keys(labels);
@@ -504,7 +533,7 @@
     }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">분야, 작품명과 정산처가 같은 기록을 합산해요. ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : "직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
   }
   function records(a) {
-    return a.map((r, i) => `<div class="item row wrap">${coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}</small><br><b>${esc(r.t)}</b><div class=muted>${esc(r.f)}</div></div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
+    return a.map((r, i) => `<div class="item row wrap">${coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}</small><br><b>${esc(r.t)}</b><div class=muted>${esc(r.f)}</div></div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
   }
   // Tesseract TSV level 4 is a line, level 5 is a word with a confidence score.
   function readPhoto(text,tsv){
@@ -701,12 +730,25 @@
     for (let list of [...groups.values()].sort((a, b) => a[0].m.localeCompare(b[0].m))) {
       const { m, s } = list[0], limit = rules().get(s) || 0;
       let state = states.get(s) || { held: /* @__PURE__ */ new Map() };
+      const shares = state.shares || new Map();
+      function accrue(r,n){
+        const t=workName(r);
+        if(!shares.has(t))shares.set(t,new Map());
+        const part=shares.get(t);
+        part.set(penOf(r),(part.get(penOf(r))||0)+n);
+      }
+      function release(date){
+        for(const [t,part] of shares)for(const [pen,n] of part)if(n)
+          projected.push({m:date,s,t:t.slice(t.indexOf(" · ")+3),kind:t.split(" · ")[0],pen,n});
+        shares.clear();
+      }
       const held = state.held, prior = [...held.values()].reduce((a, b) => a + b, 0);
       const manual = list.some((r) => r.paid || r.out);
       const advance = (r) => (r.mg || 0) + (r.adv || 0);
       let earned = 0, eligible = 0;
       for (let r of list) {
         const amount = r.n - advance(r) + (r.out || 0) - (r.paid || 0);
+        accrue(r,manual||!limit?r.out||0:amount);
         earned += amount;
         if (manual || !limit) {
           projected.push(r);
@@ -723,14 +765,23 @@
           if (!rest) continue;
           for (let t of /* @__PURE__ */ new Set([workName(r), ...held.keys()])) {
             let value = held.get(t) || 0, take = Math.min(rest, Math.max(value, 0));
+            const part=shares.get(t);
+            let left=take;
+            for(const name of new Set([penOf(r),...part.keys()])){
+              const used=Math.min(left,Math.max(0,part.get(name)||0));
+              if(used)part.set(name,part.get(name)-used);
+              left-=used;
+              if(!left)break;
+            }
             held.set(t, value - take);
             rest -= take;
             if (!rest) break;
           }
+          if(rest)accrue(r,-rest);
           if (rest) held.set(workName(r), (held.get(workName(r)) || 0) - rest);
         }
       } else if (limit && prior === 0 && earned >= limit) {
-        for (let [t, n] of held) if (n) projected.push({ m, s, t: t.slice(t.indexOf(" \xB7 ") + 3), kind: t.split(" \xB7 ")[0], n });
+        release(m);
         eligible = prior + earned;
         held.clear();
       }
@@ -738,12 +789,12 @@
       if (payment && payment.signature === signature(held) && payment.amount === [...held.values()].reduce((a, b) => a + b, 0)) {
         verified.add(payment);
         if (!through || payment.date.slice(0, 7) <= through) {
-          for (let [t, n] of held) if (n) projected.push({ m: payment.date.slice(0, 7), s, t: t.slice(t.indexOf(" \xB7 ") + 3), kind: t.split(" \xB7 ")[0], n });
+          release(payment.date.slice(0,7));
         }
         held.clear();
       }
       let balance = [...held.values()].reduce((a, b) => a + b, 0);
-      states.set(s, { m, s, limit, prior, earned, eligible, balance, held, manual });
+      states.set(s, { shares, m, s, limit, prior, earned, eligible, balance, held, manual });
     }
     return { projected, states, verified };
   }
@@ -797,6 +848,7 @@
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
   function balances(states) {
+    if(scoped())return "";
     let list = [...states.values()].filter((v) => v.limit || v.balance || v.manual);
     shownBalances = list;
     const checked2 = forecast(rows(), "").verified;
@@ -1024,7 +1076,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     const year = month.slice(0, 4);
     const years = [...new Set(months.map((m) => m.slice(0, 4)))];
     const yearMonths = months.filter((m) => m.startsWith(year + "-"));
-    const entries = (month === yearMonths[0] ? projected : forecast(all, year + "-12").projected).filter((r) => r.m.startsWith(year + "-"));
+    const entries = (month === yearMonths[0] ? projected : forecast(rows(), year + "-12").projected.filter(matchesPen)).filter((r) => r.m.startsWith(year + "-"));
     const amounts = new Map(group(entries, "m"));
     return `<section class=income>
  <div class="row wrap">
@@ -1057,15 +1109,15 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       return {s,totals,reported,received,id,actual};
     });
     return `<section class=publishers><h2>출판사별 정산 · ${+month.slice(5)}월</h2>
-    <small>플랫폼 금액은 정산서 기준이에요. 출판사 입금액은 통장에서 확인한 월 합계로 기록해요. 수입에 다시 더하지 않아요.</small>
+    <small>플랫폼 금액은 정산서 기준이에요. ${scoped()?"필명별 수입은 출판사 전체 최소 입금액을 적용한 결과예요.":"출판사 입금액은 통장에서 확인한 월 합계로 기록해요. 수입에 다시 더하지 않아요."}</small>
     <div class=publist>${bankRows.map(({s,totals,reported,received,actual},i)=>`
     <div class=pub><strong>${esc(s)}</strong>
     <div class=pair><span>플랫폼 합계</span><b>${won(totals.reduce((v,x)=>v+x[1],0))}</b></div>
     ${totals.map(([p,n])=>`<div class=pair><small>${esc(p)}</small><small>${won(n)}</small></div>`).join("")}
-    <div class="pair bank"><span>출판사 입금액</span><b>${actual==null?"미확인":won(actual)}</b></div>
+    ${scoped()?`<div class="pair bank"><span>필명별 수입</span><b>${won(sum(projected.filter(r=>r.s===s)))}</b></div>`:`<div class="pair bank"><span>출판사 입금액</span><b>${actual==null?"미확인":won(actual)}</b></div>
     ${reported.length?`<small>정산서상 입금액 · ${reported.length===1?won(reported[0]):"금액이 달라 확인 필요"}</small><br>`:""}
     ${received?`<small>이월금 입금 확인 · ${won(received)}</small><br>`:""}
-    <div class=pair style="margin-bottom:0"><small>${actual==null?"통장 확인 후 입력":"확인 완료"}</small><button onclick="editBank(${i})">${actual==null?"입금 확인":"입금액 수정"}</button></div></div>`).join("")}</div></section>`;
+    <div class=pair style="margin-bottom:0"><small>${actual==null?"통장 확인 후 입력":"확인 완료"}</small><button onclick="editBank(${i})">${actual==null?"입금 확인":"입금액 수정"}</button></div>`}</div>`).join("")}</div></section>`;
   }
   window.editBank=i=>{
     const {s,reported,received,id,actual}=bankRows[i];
@@ -1085,9 +1137,17 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     dlg.showModal();icons();
   };
   function render() {
-    let all = rows(), months = [.../* @__PURE__ */ new Set([...all.map((r) => r.m), ...[...forecast(all, "").verified].map((r) => r.date.slice(0, 7))])].sort().reverse();
+    if(pen!==null&&!pens().includes(pen))pen=null;
+    $("#penControls")?.remove();
+    if(!demo){
+      main.insertAdjacentHTML("beforebegin",'<div id="penControls">'+penBar()+'</div>');
+      if($("#penFilter"))$("#penFilter").onchange=e=>{
+        pen=pens()[+e.target.value]??null; month=find="";render();
+      };
+    }
+    let all = rows().filter(matchesPen), months = [.../* @__PURE__ */ new Set([...all.map((r) => r.m), ...forecast(rows(), "").projected.filter(matchesPen).map(r=>r.m)])].sort().reverse();
     if (!months.includes(month)) month = tab ? "" : months[0] || "";
-    const { projected, states, verified } = forecast(all, month), raw = all.filter((r) => !month || month === r.m);
+    const { projected:full, states, verified } = forecast(rows(), month), projected=full.filter(matchesPen), raw = all.filter((r) => !month || month === r.m);
     let a = projected.filter((r) => !month || month === r.m), total = sum(a), books = group(a.map((r) => ({ ...r, work: workName(r) })), "work"), src = group(a, "s"), pos = src.reduce((n, [s, v]) => n + Math.max(v, 0), 0), start = 0;
     let series = Array.from({ length: 6 }, (_, i) => offset(month || current, i - 5)).map((m) => [m, sum(projected.filter((r) => r.m === m))]), max = Math.max(1, ...series.map((x) => Math.abs(x[1])));
     document.querySelectorAll("nav button").forEach((el, i) => el.classList.toggle("on", i === tab));
@@ -1113,18 +1173,19 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     icons();
   }
   function table(a, del = false) {
-    return `<div class=scroll><table><thead><tr><th>정산월</th><th>작품명</th><th>출판사</th><th>플랫폼</th><th>플랫폼 금액</th><th>출판사 입금액(월)</th><th style="text-align:right">정산액</th><th>세전 지급액</th><th>원천징수 합계</th><th>파일명</th><th></th></tr></thead><tbody>${a.map((r) => `<tr><td>${r.m}</td><td>${esc(r.t)}</td><td>${esc(r.s)}</td><td>${esc(r.platform)}</td><td>${won(r.platformAmount??(r.n-delta(r)))}</td><td>${fmt(r.statementBank)}</td><td class=amount>${won(r.n)}</td><td>${fmt(r.gross)}</td><td>${fmt(r.tax)}</td><td>${esc(r.f)}</td><td>${del && !demo ? `<button class=plain onclick="editRow(${data.indexOf(r)})">수정</button></td><td><button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    return `<div class=scroll><table><thead><tr><th>정산월</th><th>필명</th><th>작품명</th><th>출판사</th><th>플랫폼</th><th>플랫폼 금액</th><th>출판사 입금액(월)</th><th style="text-align:right">정산액</th><th>세전 지급액</th><th>원천징수 합계</th><th>파일명</th><th></th></tr></thead><tbody>${a.map((r) => `<tr><td>${r.m}</td><td>${esc(penOf(r)||"미지정")}</td><td>${esc(r.t)}</td><td>${esc(r.s)}</td><td>${esc(r.platform)}</td><td>${won(r.platformAmount??(r.n-delta(r)))}</td><td>${fmt(r.statementBank)}</td><td class=amount>${won(r.n)}</td><td>${fmt(r.gross)}</td><td>${fmt(r.tax)}</td><td>${esc(r.f)}</td><td>${del && !demo ? `<button class=plain onclick="editRow(${data.indexOf(r)})">수정</button></td><td><button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
   }
   var filtered;
   function search(q) {
     find = q;
-    filtered = rows().filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
-    $("#result").innerHTML = `<p class=hint>${filtered.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(filtered))}</p>` + records(filtered) + (demo ? "" : batchList());
+    filtered = rows().filter(matchesPen).filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
+    $("#result").innerHTML = `<p class=hint>${filtered.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(filtered))}</p>${!demo&&filtered.length?'<button onclick="assignPen()">검색 결과 필명 변경</button>':""}` + records(filtered) + (demo ? "" : batchList());
   }
   function batchList() {
     let ids = [...new Set(filtered.map((r) => r.id))].reverse();
     return '<h2 style="margin:28px 0 8px">가져온 자료</h2><small>교체하면 선택한 파일로 가져온 모든 달의 내역이 바뀝니다. 한 건만 바꾸려면 위에서 수정을 누르세요.</small>' + ids.map((id) => {
       let a = data.filter((r) => r.id === id);
+      if(scoped()&&new Set(a.map(penOf)).size>1)return '<p class=hint>여러 필명이 섞인 파일은 ‘전체 필명’에서 교체할 수 있어요.</p>';
       return `<div class="row item wrap"><div style="overflow-wrap:anywhere;max-width:100%"><b>${esc(a[0].f)}</b><br><small>${esc([...new Set(a.map((r) => r.m + " " + r.s))].join(", "))} \xB7 ${a.length}건 \xB7 ${won(sum(a))}</small></div><button onclick="upload('${id}')">수정본으로 교체</button></div>`;
     }).join("");
   }
@@ -1132,7 +1193,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function editRow(i) {
     let practice = demo && i >= 0;
     let r = rows()[i] || { t: "", s: "", n: "", m: current, id: makeId(), f: "직접 입력" };
-    dlg.innerHTML = title(practice ? "예시 수정 \xB7 새로고침하면 초기화돼요" : data[i] ? "내역 수정" : "직접 입력") + `<form id=edit>${dateNotice}<p class=hint>배분율이 반영된 작가 정산액을 그대로 입력하세요. 배분율을 다시 곱하지 않아요.</p><div class=fields><label>작품 분야<select name=kind>${opts(kinds, kindOf(r))}</select></label><label>정산월 (입금 기준)<input required type=month name=m value="${r.m}"></label><label>출판사 / 정산처<input required name=s value="${esc(r.s)}"></label><label>플랫폼<input name=platform value="${esc(r.platform)}" placeholder="예) 리디"></label><label>플랫폼 정산액 (선택)<input name=platformAmount type=number value="${r.platformAmount??""}" placeholder="비우면 발생액 사용"></label><label>작품명<input required name=t value="${esc(r.t)}"></label><label><span id=basis>이번 달 발생액 (원)</span><input required type=number name=n value="${r.n === "" ? "" : r.isNet || !tags(r) ? r.n : r.n - delta(r)}"></label></div><label class="flex hint"><input style="width:auto" type=checkbox id=net ${i < 0 || r.isNet || !tags(r) ? "checked" : ""}>MG\xB7선인세 차감까지 반영된 금액이에요</label><h2>이월금 \xB7 MG \xB7 선인세</h2><p class=hint>자동 이월을 설정했다면 이월 두 칸은 비워 두세요. 직접 입력한 달은 해당 출판사의 자동 계산을 건너뛰어요.</p><small>체크하면 차감 내역을 기록해도 정산서 금액을 그대로 저장해요.</small><div class=fields>${extra(r)}</div><div class=hint id=calc></div><details style="margin-bottom:14px"><summary>종소세 대조용 금액 (선택)</summary><div class=fields><label>세전 지급액<input type=number name=gross value="${r.gross ?? ""}"></label><label>원천징수 합계 (3.3% 등)<input type=number name=tax value="${r.tax ?? ""}"></label></div><small>위에 적은 정산액에서 다시 빼지 않아요.</small></details>${inspectFields(r)}<button class="primary right">저장</button></form>`;
+    dlg.innerHTML = title(practice ? "예시 수정 \xB7 새로고침하면 초기화돼요" : data[i] ? "내역 수정" : "직접 입력") + `<form id=edit>${dateNotice}${practice?"":penField(i<0?(demo?"":pen||""):penOf(r))}<p class=hint>배분율이 반영된 작가 정산액을 그대로 입력하세요. 배분율을 다시 곱하지 않아요.</p><div class=fields><label>작품 분야<select name=kind>${opts(kinds, kindOf(r))}</select></label><label>정산월 (입금 기준)<input required type=month name=m value="${r.m}"></label><label>출판사 / 정산처<input required name=s value="${esc(r.s)}"></label><label>플랫폼<input name=platform value="${esc(r.platform)}" placeholder="예) 리디"></label><label>플랫폼 정산액 (선택)<input name=platformAmount type=number value="${r.platformAmount??""}" placeholder="비우면 발생액 사용"></label><label>작품명<input required name=t value="${esc(r.t)}"></label><label><span id=basis>이번 달 발생액 (원)</span><input required type=number name=n value="${r.n === "" ? "" : r.isNet || !tags(r) ? r.n : r.n - delta(r)}"></label></div><label class="flex hint"><input style="width:auto" type=checkbox id=net ${i < 0 || r.isNet || !tags(r) ? "checked" : ""}>MG\xB7선인세 차감까지 반영된 금액이에요</label><h2>이월금 \xB7 MG \xB7 선인세</h2><p class=hint>자동 이월을 설정했다면 이월 두 칸은 비워 두세요. 직접 입력한 달은 해당 출판사의 자동 계산을 건너뛰어요.</p><small>체크하면 차감 내역을 기록해도 정산서 금액을 그대로 저장해요.</small><div class=fields>${extra(r)}</div><div class=hint id=calc></div><details style="margin-bottom:14px"><summary>종소세 대조용 금액 (선택)</summary><div class=fields><label>세전 지급액<input type=number name=gross value="${r.gross ?? ""}"></label><label>원천징수 합계 (3.3% 등)<input type=number name=tax value="${r.tax ?? ""}"></label></div><small>위에 적은 정산액에서 다시 빼지 않아요.</small></details>${inspectFields(r)}<button class="primary right">저장</button></form>`;
     const calc = () => {
       let net = $("#net").checked, d = delta(readExtra($("#edit"))), n = Number($("#edit").elements.n.value);
       $("#basis").textContent = net ? "정산서상 작가 금액 (원)" : "차감 전 작가 몫 (원)";
@@ -1163,9 +1224,11 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         render();
         return;
       }
+      v.pen=v.pen.trim();
       let a = data.slice();
       a[i < 0 ? a.length : i] = { ...r, ...v };
       if (persist(a)) {
+        if(scoped())pen=v.pen;
         dlg.close();
         demo = false;
         month = find = "";
@@ -1178,7 +1241,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   }
   var makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
   function write(a, name) {
-    let wb2 = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([["정산월", "작품명", "정산처", "정산액", "파일명", "발생액", ...Object.values(labels), "작품 분야", "정산 기준 매출", "배분율", "차감 방식", "차감 전 미회수 MG", "세전 지급액", "원천징수 합계","플랫폼","플랫폼 정산액","출판사 입금액"], ...a.map((r) => [r.m, r.t, r.s, r.n, r.f, r.n - delta(r), ...keys.map((k) => r[k] || 0), kindOf(r), r.sales ?? "", r.rate ?? "", r.method ?? "", r.remaining ?? "", r.gross ?? "", r.tax ?? "",r.platform||"",r.platformAmount??"",r.statementBank??""])]);
+    let wb2 = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([["정산월", "작품명", "정산처", "정산액", "파일명", "발생액", ...Object.values(labels), "작품 분야", "정산 기준 매출", "배분율", "차감 방식", "차감 전 미회수 MG", "세전 지급액", "원천징수 합계","플랫폼","플랫폼 정산액","출판사 입금액","필명"], ...a.map((r) => [r.m, r.t, r.s, r.n, r.f, r.n - delta(r), ...keys.map((k) => r[k] || 0), kindOf(r), r.sales ?? "", r.rate ?? "", r.method ?? "", r.remaining ?? "", r.gross ?? "", r.tax ?? "",r.platform||"",r.platformAmount??"",r.statementBank??"",penOf(r)])]);
     ws["!cols"] = [14, 32, 22, 18, 35].map((wch) => ({ wch }));
     XLSX.utils.book_append_sheet(wb2, ws, "정산");
     XLSX.writeFile(wb2, name + ".xlsx");
@@ -1201,10 +1264,13 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   var title = (t) => `<div class=row><h2>${t}</h2><button class=plain aria-label="닫기" onclick="this.closest('dialog').close()"><i data-lucide=x></i></button></div>`;
   var replaceId = null;
   function upload(id = null, camera = false) {
+    const oldPens=new Set(id?data.filter(r=>r.id===id).map(penOf):[]);
+    if(oldPens.size>1&&!confirm("여러 필명의 내역이 함께 교체돼요. 새 파일에 필명 열이 없으면 기존 필명 구분이 사라져요. 계속할까요?"))return;
     replaceId = id;
-    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `${dateNotice}<p class=hint>작가님이 쓰던 엑셀을 그대로 가져오세요. 여러 시트와 월별 가로표를 읽고 저장 전에 합계를 보여드려요. 원본이 바뀌면 파일을 다시 선택해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p><label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
+    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `${dateNotice}<p class=hint>작가님이 쓰던 엑셀을 그대로 가져오세요. 여러 시트와 월별 가로표를 읽고 저장 전에 합계를 보여드려요. 원본이 바뀌면 파일을 다시 선택해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p><label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
     dlg.showModal();
     icons();
+    dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
     if (camera) $("#cam").click();
   }
   dlg.onclose = () => {
@@ -1264,7 +1330,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     ["platformAmount","플랫폼 정산액",/^플랫폼(별)?(정산)?(금액|액|합계)/],
     ["statementBank","출판사 월 입금액",/^(출판사|월)(월)?(실제|실)?입금(액|금액|합계)|^입금합계/],
     ["kind","작품 분야",/^(작품)?(종류|유형|분야|구분|장르)$/],
-    ["year","연도",/^(입금|정산)?(연도|년도|년)$/]
+    ["year","연도",/^(입금|정산)?(연도|년도|년)$/],
+    ["pen","필명",/^(필명|penname)$/i]
   ];
   function monthLabel(x){
     if(x instanceof Date)return parseMonth(x);
@@ -1380,7 +1447,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
           return m?(/^\d{4}$/.test(y)?y+"-"+pad(m[1]):""):parseMonth(v);
         };
         const kind=kinds.includes(get(9))?get(9):$("#importKind").value;
-        const details={kind,...Object.fromEntries(keys.map(k=>[k,0]))};
+        const details={kind,pen:String(get(11)).trim(),...Object.fromEntries(keys.map(k=>[k,0]))};
         const origin=sh.name+" "+(j+sh.head+1)+"행";
         if(sh.wide){
           for(const [col,month] of sh.months){
@@ -1458,7 +1525,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       list=result.list;issues.push(...result.errors);
     }
     valid = [];
-    const sig=r=>JSON.stringify([r.m,kindOf(r),r.t,r.s,r.platform||"",r.n]);
+    const sig=r=>JSON.stringify([penOf(r),r.m,kindOf(r),r.t,r.s,r.platform||"",r.n]);
     const existing=new Map();
     for(const r of data)if(r.id!==replaceId)existing.set(sig(r),(existing.get(sig(r))||0)+1);
     let repeats=0;
@@ -1478,6 +1545,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
           continue;
         }
       }
+      row.pen ||= dlg.querySelector("[name=pen]").value.trim();
       if(!Number.isSafeInteger(row.n)){bad++;continue}
       if(!lines){
         const id=sig(row),left=existing.get(id)||0;
@@ -1500,7 +1568,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     if($("#preview details")&&!confirm("제외된 행을 빼고 미리보기 내역만 저장할까요?"))return;
     let keep = data.filter((r) => r.id !== replaceId), old = data.filter((r) => r.id === replaceId), id = replaceId || makeId();
     if (replaceId && !confirm("기존 파일 전체 " + old.length + "건 (" + [...new Set(old.map((r) => r.m + " " + r.s))].join(", ") + ")을 새 자료 " + valid.length + "건으로 교체할까요? 기존에 직접 수정한 내용도 바뀝니다.")) return;
-    let sig = (r) => JSON.stringify([r.m, kindOf(r), r.t, r.s, r.platform||"", r.n]), seen = new Set(keep.map(sig)), dups = 0;
+    let sig = (r) => JSON.stringify([penOf(r),r.m, kindOf(r), r.t, r.s, r.platform||"", r.n]), seen = new Set(keep.map(sig)), dups = 0;
     for (let r of valid) {
       if (seen.has(sig(r))) dups++;
       seen.add(sig(r));
@@ -1508,6 +1576,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     if (dups && !confirm("정산월, 작품명, 정산처, 금액이 같은 내역이 " + dups + "건 있어요. 중복을 포함해 모두 저장할까요?")) return;
     if (persist([...keep, ...valid.map((r) => ({ ...r, id }))])) {
       dlg.close();
+      if(scoped()&&valid.some(r=>!matchesPen(r)))pen=null;
       demo = false;
       month = find = "";
       tab = 1;
@@ -1515,7 +1584,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
   }
   Object.assign(window, { editRow, upload, loadFile, sheet, mapping, line, review, commit, search, template: () => write(sample.filter((r) => r.m === current).slice(0, 4), "연습용 정산서"), saveFile: () => write(filtered, "정산 내역"), mode: (x) => {
-    demo = x;
+    demo = x; pen=null;
     month = find = "";
     render();
   }, page: (x, retain) => {
