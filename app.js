@@ -653,10 +653,108 @@
         [item.t,item.amount,item.p].forEach((f,j)=>fillPhoto(entry.querySelectorAll(".photoValue")[j],f));
       }
     }
-    if(untouched&&result.length){
-      $("#preview").insertAdjacentHTML("beforebegin",'<label class="checkLine photoCheck"><input type=checkbox id=photoOK>사진과 대조해 입금월과 금액을 확인했어요.</label>');
-    }
     review();
+  }
+  // Locate a row bounded by horizontal rules and six vertical separators.
+  function amountGrid(canvas){
+    const {width:w,height:h}=canvas,px=canvas.getContext("2d").getImageData(0,0,w,h).data;
+    const dark=(x,y)=>px[4*(y*w+x)+1]<169;
+    const bands=[];
+    for(let y=0;y<h;y++){
+      let count=0;
+      for(let x=0;x<w;x++)if(dark(x,y))count++;
+      if(count<w*.54)continue;
+      if(bands.length&&y-bands.at(-1).end<4)bands.at(-1).end=y;
+      else bands.push({start:y,end:y});
+    }
+    for(let i=1;i<bands.length;i++){
+      const top=bands[i-1].end+1,bottom=bands[i].start;
+      if(bottom-top<12||bottom-top>w*.2)continue;
+      const rules=[];
+      for(let x=0;x<w;x++){
+        let n=0;
+        for(let y=top;y<bottom;y++)if(dark(x,y))n++;
+        if(n<.83*(bottom-top))continue;
+        if(rules.length&&x-rules.at(-1).end<4)rules.at(-1).end=x;
+        else rules.push({start:x,end:x});
+      }
+      if(rules.length!==6||rules.some((r,j)=>j&&r.start-rules[j-1].end<w*.065))continue;
+      const cells=[];
+      for(let j=0;j<5;j++){
+        const left=rules[j].end+1,right=rules[j+1].start-1;
+        let x0=right,x1=left,y0=bottom,y1=top;
+        for(let y=top+2;y<bottom-2;y++)for(let x=left;x<right;x++){
+          if(!dark(x,y))continue;
+          x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+        }
+        if(x1-x0<4||y1-y0<5)break;
+        cells.push({x0,x1,y0,y1});
+      }
+      if(cells.length===5&&cells.every(c=>c.x1-c.x0>1.4*(c.y1-c.y0)))return {cells,px,w,top};
+    }
+  }
+  async function readGrid(worker,grid){
+    const {cells,px,w}=grid;
+    await worker.setParameters({tessedit_pageseg_mode:"6",tessedit_char_whitelist:"0123456789,."});
+    for(const threshold of [155,195,120]){
+      const c=document.createElement("canvas");
+      c.width=420;c.height=5*76;
+      const ctx=c.getContext("2d");
+      ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+      cells.forEach(({x0,x1,y0,y1},i)=>{
+        const scale=Math.min(40/(y1-y0+1),380/(x1-x0+1));
+        ctx.fillStyle="black";
+        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+          if(px[4*(y*w+x)+1]<threshold)ctx.fillRect(16+Math.round((x-x0)*scale),i*76+15+Math.round((y-y0)*scale),Math.ceil(scale),Math.ceil(scale));
+      });
+      const result=await worker.recognize(c);
+      const numbers=result.data.text.trim().split(/\n+/).map(v=>Number(v.replace(/[, .]/g,"")));
+      if(numbers.length!==5||!numbers.every(Number.isSafeInteger))continue;
+      const [gross,income,local,tax,net]=numbers;
+      if(gross>0&&income+local===tax&&gross-tax===net)return {gross,tax,net};
+    }
+  }
+  function noticeFields(text){
+    const compact=text.replace(/[ \t]/g,"");
+    const title=compact.match(/[<〈《＜]([^>〉》＞\n]+)[>〉》＞]/)?.[1]||"";
+    const source=compact.match(/(?:^|\n)[\[【(]?([^\n\]【】]{1,30}?)정산금액안내/m)?.[1]||"";
+    const paid=compact.match(/(?:입금|지급)(?:일|월|일자)?[:：]?(20\d\d[년./-]\d{1,2})/);
+    const m=parseMonth(paid?.[1]||compact.match(/20\d\d년\d{1,2}월/)?.[0]);
+    return {title,source,m,paid:!!paid};
+  }
+  function showNotice(meta,amounts,text){
+    const {gross,tax,net}=amounts;
+    const kind=kinds.find(k=>meta.title.includes(k));
+    if(kind&&$("#importKind").value===kinds[0])$("#importKind").value=kind;
+    const title=meta.title.replace(/[(（](웹툰|웹소설)[)）]$/,"");
+    const image=$("#body .scroll");
+    const body=$("#body");
+    body.innerHTML=`<form id=noticeForm>
+      <b>정산 금액을 확인해 주세요</b>
+      <p class=hint>${meta.paid?"지급일에서 입금월을 읽었어요.":"정산서에 적힌 월이에요. 실제 입금월이 맞는지 확인해 주세요."}</p>
+      <div class=fields><label>입금월<input required type=month name=m value="${esc(meta.m)}"></label>
+      <label>출판사<input required name=s value="${esc(meta.source)}"></label>
+      <label>작품명<input required name=t value="${esc(title)}"></label>
+      <label>세전 금액<input required type=number min=0 name=gross value="${gross}"></label>
+      <label>원천징수 합계<input required type=number min=0 name=tax value="${tax}"></label>
+      <label>최종 정산액<input required type=number min=0 name=net value="${net}"></label></div>
+      <p role=status class=hint></p><button class=primary>확인</button></form>
+      <details><summary>인식한 글자 보기</summary><pre style="white-space:pre-wrap">${esc(text)}</pre></details>`;
+    if(image)body.prepend(image);
+    const form=$("#noticeForm"),f=form.elements,msg=form.querySelector("[role=status]");
+    const check=()=>{
+      const ok=[f.gross,f.tax,f.net].every(x=>Number.isSafeInteger(x.valueAsNumber))&&+f.gross.value-+f.tax.value===+f.net.value;
+      msg.textContent=ok?won(+f.gross.value)+" − "+won(+f.tax.value)+" = "+won(+f.net.value):"세전 금액에서 원천징수액을 뺀 값과 최종 정산액이 달라요.";
+      form.querySelector("button").disabled=!ok||!f.t.value.trim()||!f.s.value.trim()||!form.checkValidity();
+    };
+    form.oninput=check;check();
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const row={m:f.m.value,s:f.s.value.trim(),t:f.t.value.trim(),n:+f.net.value,gross:+f.gross.value,tax:+f.tax.value,
+        pen:dlg.querySelector("[name=pen]").value.trim(),kind:$("#importKind").value,f:file.name,platform:""};
+      const issue=saveAuto([row]);
+      if(issue)msg.textContent=issue;
+    };
   }
   var scanID = 0;
   async function scan(f, el) {
@@ -680,7 +778,31 @@
       await worker.setParameters({ tessedit_pageseg_mode: "6" });
       const { data: { text,tsv } } = await worker.recognize(canvas,{}, {text:true,tsv:true});
       if(id!==scanID||!el.isConnected)return;
+      let meta=noticeFields(text);
+      const grid=amountGrid(canvas);
+      if(grid&&!replaceId&&!demo){
+        try{
+          const head=document.createElement("canvas");
+          head.width=canvas.width;head.height=Math.max(1,grid.top-Math.round(canvas.width*.072));
+          head.getContext("2d").drawImage(canvas,0,0);
+          const extra=noticeFields((await worker.recognize(head)).data.text);
+          for(const key of ["m","title","source"])meta[key] ||= extra[key];
+          if(id!==scanID||!el.isConnected)return;
+          if(meta.source||meta.title||/최종\s*정산/.test(text)){
+            const amounts=await readGrid(worker,grid);
+            if(id!==scanID||!el.isConnected)return;
+            if(amounts&&$("#lines").children.length===1&&!$("#body [data-changed]")&&![...document.querySelectorAll("#lines input")].some(x=>x.value)){
+              showNotice(meta,amounts,text);return;
+            }
+          }
+        }catch(e){console.warn(e)}
+      }
+      if(id!==scanID||!el.isConnected)return;
       showPhoto(el,canvas,text,tsv);
+      for(const [input,value] of [[$("#fm"),meta.m],[$("#fs"),meta.source],[$(".photoValue"),meta.title]]){
+        if(input&&value&&!input.dataset.changed&&!input.value)input.value=value;
+      }
+      review();
     } catch (e) {
       console.warn(e);
       el.textContent = "사진을 읽지 못했어요. 원본을 보면서 아래에 직접 입력해 주세요.";
@@ -1854,7 +1976,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     try {
       if (/\.(pdf|png|webp|heic|heif|jpe?g)$/i.test(f.name)) {
         if (url) URL.revokeObjectURL(url);
-        $("#fileExtras details").open=true;
+        $("#fileExtras details").open=false;
         url = URL.createObjectURL(f.slice(0, f.size, /\.pdf$/i.test(f.name) ? "application/pdf" : "image/" + f.name.split(".").pop().toLowerCase().replace("jpg", "jpeg")));
         body.innerHTML = (/\.pdf$/i.test(f.name) ? `<iframe title="정산서" src="${url}" width="100%" height="300"></iframe><a href="${url}" target=_blank rel=noopener>PDF 새 창에서 보기</a>` : `<div class=scroll><a href="${url}" target=_blank rel=noopener><img style="width:100%" src="${url}"></a></div>`) + `<p class=hint>실제 입금월과 금액을 확인하세요. 차감 전 발생액을 입력하세요. 이미 차감된 금액이라면 차감액을 또 적지 마세요.</p><div class=fields><label>정산월 (입금 기준)<input type=month id=fm value="${current}"></label><label>정산처<input id=fs placeholder="출판사명"></label></div><div id=lines></div><button class=plain onclick="line()">＋ 작품 추가</button><div id=preview></div>`;
         line();
@@ -2050,14 +2172,11 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   }
   dlg.oninput = e => {
     const x=e.target;
-    if(x.matches("#fm,#fs,.entry input,#photoOK")){
-      if(x.id!=="photoOK"){
-        x.dataset.changed=1;
-        if($("#photoOK"))$("#photoOK").checked=false;
-        if(x.classList.contains("uncertain")){
-          x.classList.remove("uncertain");
-          x.previousElementSibling?.remove();
-        }
+    if(x.matches("#fm,#fs,.entry input")){
+      x.dataset.changed=1;
+      if(x.classList.contains("uncertain")){
+        x.classList.remove("uncertain");
+        x.previousElementSibling?.remove();
       }
       review();
     }
@@ -2123,7 +2242,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if(!sheets.some(sh=>sh.on)){$("#preview").textContent="시트를 선택하세요.";return}
     }
     const info=(repeats?`<p class=hint>이미 저장한 내역 ${repeats}건 · ${skipSaved?"건너뜀":"포함"}</p>`:"")+(badRows.length?`<details open><summary>제외 항목 확인</summary>${badRows.slice(0,30).map(esc).join("<br>")}</details>`:"");
-    $("#preview").innerHTML = info+(replaceId ? `<p class=hint>기존 ${esc(old[0].f)} \xB7 ${old.length}건 ${won(sum(old))}<br>수정 후 ${won(sum(valid))} \xB7 차액 ${won(sum(valid) - sum(old))}</p>` : "") + `<p class=hint><strong>입금 기준 월 · ${[...new Set(valid.map(r=>r.m))].sort().join(", ")||"미선택"}</strong><br>${valid.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(valid))}${bad ? `<br>제외 ${bad}행 \xB7 합계 행, 빈 항목, 월 또는 원 단위 정수 형식을 확인하세요.` : ""}</p>${valid.length ? table(valid.slice(0,100))+(valid.length>100?"<small>처음 100건만 표시해요. 합계와 저장은 전체 기준이에요.</small>":"") : ""}<button class="primary right" style="margin-top:16px" ${!valid.length || lines && bad || $("#photoOK")&&!$("#photoOK").checked ? "disabled" : ""} onclick="commit()">${valid.length}건 ${replaceId ? "교체" : "저장"}</button>`;
+    $("#preview").innerHTML = info+(replaceId ? `<p class=hint>기존 ${esc(old[0].f)} \xB7 ${old.length}건 ${won(sum(old))}<br>수정 후 ${won(sum(valid))} \xB7 차액 ${won(sum(valid) - sum(old))}</p>` : "") + `<p class=hint><strong>입금 기준 월 · ${[...new Set(valid.map(r=>r.m))].sort().join(", ")||"미선택"}</strong><br>${valid.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(valid))}${bad ? `<br>제외 ${bad}행 \xB7 합계 행, 빈 항목, 월 또는 원 단위 정수 형식을 확인하세요.` : ""}</p>${valid.length ? table(valid.slice(0,100))+(valid.length>100?"<small>처음 100건만 표시해요. 합계와 저장은 전체 기준이에요.</small>":"") : ""}<button class="primary right" style="margin-top:16px" ${!valid.length || lines && bad ? "disabled" : ""} onclick="commit()">${lines&&!replaceId?"확인":valid.length+"건 "+(replaceId?"교체":"저장")}</button>`;
   }
   function commit() {
     if(!valid?.length||$("#preview button.primary")?.disabled)return;

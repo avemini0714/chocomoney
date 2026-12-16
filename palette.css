@@ -267,3 +267,7 @@ dialog.bookViewer{width:min(1100px,96%);max-height:94dvh;overflow:auto}
 #confirmBook [hidden]{display:none}
 #confirmBook small{overflow-wrap:anywhere}
 #fileExtras summary{color:var(--ink);font-size:14px}
+#noticeForm{margin:16px 0}
+#noticeForm>button{width:100%}
+#noticeForm input{font-variant-numeric:tabular-nums}
+#noticeForm [role=status]{font-weight:700;color:var(--ink)}
