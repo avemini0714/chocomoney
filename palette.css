@@ -289,3 +289,8 @@ dialog.backupDialog{width:min(500px,94%);line-height:1.6}
 #backupBody button.primary{width:100%}
 #backupBody input[type=checkbox]{width:auto;margin-right:6px}
 #backupStatus{color:var(--ink);font-weight:700}
+#keyText{box-sizing:border-box;width:100%;resize:none;font:14px/1.5 monospace;padding:10px;margin:10px 0;color:var(--ink);background:var(--hint);border:1px solid var(--line);border-radius:10px;word-break:break-all}
+#accountButton{font-size:13px;padding:7px 12px}
+#accountState{overflow-wrap:anywhere}
+.backupDialog form label{display:block;margin:12px 0}
+.backupDialog form input:not([type=checkbox]){display:block;width:100%;margin-top:4px}

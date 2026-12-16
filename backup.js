@@ -1,17 +1,17 @@
 // Keep the active dataset untouched until every restored file has been authenticated and stored.
 const moneyStore = (() => {
   "use strict";
-  const pointer="chocomoney.active", prefix=localStorage.getItem(pointer)||"";
+  const scope=window.moneyScope||"",pointer=scope+"chocomoney.active", prefix=localStorage.getItem(pointer)||scope;
   const stores=[["chocomoney.originals","files"],["chocomoney.note.covers","images"]];
   const keys=["note.v1","note.minimum.v1","note.receipts.v1","note.tax1","note.publisherBank.v1"].map(k=>"chocomoney."+k);
   const pref="chocomoney.royalty.";
   const $=id=>document.getElementById(id);
   const encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
   const chunk=4*1024*1024;
-  const magic=encoder.encode("CHOCOMB1");
+  const magic=encoder.encode("CHOCOMB2");
   const random=n=>crypto.getRandomValues(new Uint8Array(n));
   const check=ok=>{if(!ok)throw Error("invalid")};
-  const active=()=>check((localStorage.getItem(pointer)||"")===prefix);
+  const active=()=>check((localStorage.getItem(pointer)||scope)===prefix);
   function snapshot(base){
     const extras=Object.keys(localStorage).filter(k=>k.startsWith(base+pref)).sort().map(k=>k.slice(base.length));
     return [...keys,...extras].flatMap(k=>{
@@ -51,11 +51,18 @@ const moneyStore = (() => {
     for(const [k] of settings)localStorage.removeItem(base+k);
     for(const [name] of stores)indexedDB.deleteDatabase(base+name);
   }
-  // Format v1: magic, salt, nonce prefix, encrypted manifest length, manifest, file chunks.
-  // A fresh salt derives a new AES key per export. Each record uses a distinct counter.
-  async function cipher(password,header,method){
+  // V2 wraps a fresh file key twice. Only the user holds the random recovery key.
+  async function passwordKey(password,header,method){
     const raw=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveKey"]);
-    const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:header.slice(8,24),iterations:600000},raw,{name:"AES-GCM",length:256},false,[method]);
+    return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:header.slice(8,24),iterations:600000},raw,{name:"AES-GCM",length:256},false,[method]);
+  }
+  const aes=(raw,method)=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,[method]);
+  function wrap(key,header,method,bytes,slot){
+    const iv=new Uint8Array(12);
+    iv.set(header.slice(24,32));iv[11]=slot;
+    return crypto.subtle[method]({name:"AES-GCM",iv,additionalData:header.slice(0,36)},key,bytes);
+  }
+  function cipher(key,header,method){
     let index=0;
     return bytes=>{
       const iv=new Uint8Array(12);
@@ -114,10 +121,13 @@ const moneyStore = (() => {
     }
     const manifest={settings,files,date:Date.now()};
     const counts=validate(manifest);
-    const bytes=encoder.encode(JSON.stringify(manifest)),header=random(36);
+    const bytes=encoder.encode(JSON.stringify(manifest)),header=random(132);
     header.set(magic);
     new DataView(header.buffer).setUint32(32,bytes.length+16);
-    const encrypt=await cipher(password,header,"encrypt");
+    const secret=random(32),recovery=random(32);
+    header.set(new Uint8Array(await wrap(await passwordKey(password,header,"encrypt"),header,"encrypt",secret,1)),36);
+    header.set(new Uint8Array(await wrap(await aes(recovery,"encrypt"),header,"encrypt",secret,2)),84);
+    const encrypt=cipher(await aes(secret,"encrypt"),header,"encrypt");
     const output=[header,await encrypt(bytes)];
     for(const [i,b] of blobs.entries()){
       status.textContent=`파일 암호화 중 · ${i+1} / ${files.length}`;
@@ -125,19 +135,34 @@ const moneyStore = (() => {
     }
     active();check(JSON.stringify(snapshot(prefix))===JSON.stringify(settings));
     const stamp=new Date().toISOString().slice(0,19).replace(/[T:]/g,"-");
-    return {counts,file:new File(output,["chocomoney",stamp].join("-")+".choco",{type:"application/octet-stream"})};
+    return {counts,recovery:"CM2-"+Array.from(recovery,x=>x.toString(16).padStart(2,"0")).join("").match(/.{8}/g).join("-"),file:new File(output,["chocomoney",stamp].join("-")+".choco",{type:"application/octet-stream"})};
   }
-  async function read(file,password,status){
+  async function read(file,password,status,useRecovery){
     let pos=0;
     async function take(n){
       check(n>0&&pos+n<=file.size);
       const bytes=await file.slice(pos,pos+n).arrayBuffer();pos+=n;return bytes;
     }
-    const header=new Uint8Array(await take(36));
-    check(magic.every((v,i)=>v===header[i]));
+    let header=new Uint8Array(await take(36));
+    check(magic.slice(0,7).every((v,i)=>v===header[i])&&[49,50].includes(header[7]));
     const length=new DataView(header.buffer).getUint32(32);
     check(length<=64*1024*1024);
-    const decrypt=await cipher(password,header,"decrypt");
+    let key;
+    if(header[7]===49){
+      check(!useRecovery);
+      key=await passwordKey(password,header,"decrypt");
+    }else{
+      header=new Uint8Array([...header,...new Uint8Array(await take(96))]);
+      let secret;
+      if(useRecovery){
+        const hex=password.replace(/[\s-]/g,"").toLowerCase();
+        check(/^cm2[a-f0-9]{64}$/.test(hex));
+        const recovery=Uint8Array.from(hex.slice(3).match(/../g),v=>parseInt(v,16));
+        secret=await wrap(await aes(recovery,"decrypt"),header,"decrypt",header.slice(84),2);
+      }else secret=await wrap(await passwordKey(password,header,"decrypt"),header,"decrypt",header.slice(36,84),1);
+      key=await aes(secret,"decrypt");
+    }
+    const decrypt=cipher(key,header,"decrypt");
     const manifest=JSON.parse(decoder.decode(await decrypt(await take(length))));
     const counts=validate(manifest),contents=[[],[]];
     for(const [i,f] of manifest.files.entries()){
@@ -164,7 +189,7 @@ const moneyStore = (() => {
     location.reload();
   }
   window.addEventListener("storage",e=>{if(e.key===pointer)location.reload()});
-  window.addEventListener("pageshow",()=>{if((localStorage.getItem(pointer)||"")!==prefix)location.reload()});
+  window.addEventListener("pageshow",()=>{if((localStorage.getItem(pointer)||scope)!==prefix)location.reload()});
   function openBackup(){
     const modal=document.createElement("dialog");
     modal.className="backupDialog";
@@ -190,12 +215,19 @@ const moneyStore = (() => {
         ${importing?`<label>백업 파일 (.choco)<input type=file id=backupInput required></label>
           <small>기기나 클라우드에 저장한 파일을 선택하세요. 먼저 내용을 확인한 뒤 복원할 수 있어요.</small>`:
           `<p>모든 필명의 정산 내역, 저장된 원본과 표지, 입금 확인, 종소세 자료를 한 파일에 담아요. 예시 자료는 제외해요.</p>`}
-        <label>백업 비밀번호<input required type=password id=backupPass autocomplete="${importing?"current-password":"new-password"}" placeholder="${importing?"백업할 때 사용한 비밀번호":"12자 이상으로 입력하세요"}"></label>
+        ${importing?'<label class=checkLine><input type=checkbox id=useRecovery>비밀번호 대신 개인 복구 키 사용</label>':""}
+        <label><span id=secretLabel>백업 비밀번호</span><input required type=password id=backupPass autocomplete="${importing?"current-password":"new-password"}" placeholder="${importing?"백업할 때 사용한 비밀번호":"12자 이상으로 입력하세요"}"></label>
         ${importing?"":`<label>비밀번호 확인<input type=password required id=backupAgain autocomplete=new-password></label>
-          <p class=hint>비밀번호를 잊으면 관리자도 복구할 수 없어요. 파일과 별도로 안전하게 보관해 주세요.</p>`}
+          <p class=hint>파일마다 새 개인 복구 키가 발급돼요. 비밀번호와 복구 키를 모두 잃으면 관리자도 복구할 수 없어요.</p>`}
         <button class=primary>${importing?"백업 내용 확인":"암호화 파일 만들기"}</button>
       </form><p id=backupStatus role=status></p><div id=backupResult></div>`;
       const form=$("backupForm"),status=$("backupStatus"),out=$("backupResult");
+      if(importing)$("useRecovery").onchange=()=>{
+        const use=$("useRecovery").checked;
+        $("secretLabel").textContent=use?"이 파일의 개인 복구 키":"백업 비밀번호";
+        $("backupPass").value="";
+        $("backupPass").placeholder=use?"CM2-로 시작하는 키 전체":"백업할 때 사용한 비밀번호";
+      };
       form.onsubmit=async e=>{
         e.preventDefault();
         if(busy)return;
@@ -206,7 +238,7 @@ const moneyStore = (() => {
         lock(true);status.textContent=importing?"암호와 파일을 확인하고 있어요…":"이 기기에서 암호화하고 있어요…";
         try{
           if(importing){
-            const result=await read(input,password,status);
+            const result=await read(input,password,status,$("useRecovery").checked);
             const before=snapshot(prefix);
             const existing=JSON.parse(localStorage.getItem(prefix+keys[0])||"[]").length;
             form.remove();
@@ -221,12 +253,21 @@ const moneyStore = (() => {
               catch{status.textContent="복원하지 못했어요. 기존 자료는 그대로예요. 저장 공간과 다른 창의 변경 사항을 확인해 주세요.";lock(false)}
             };
           }else{
-            const {counts,file}=await create(password,status);
+            const {counts,file,recovery}=await create(password,status);
             form.remove();
             status.textContent=counts;
             out.innerHTML=`<p>파일을 저장해야 백업이 완료돼요. 기기를 바꾸기 전에 ‘복원하기’에서 파일과 비밀번호를 확인해 보세요.</p>
               <div class="flex wrap"><button class=primary id=downloadBackup>백업 파일 저장</button></div>
+              <p><b>이 백업의 개인 복구 키</b></p>
+              <small>비밀번호 없이도 이 파일을 열 수 있는 키예요. 비밀번호 관리자 등 백업 파일과 다른 곳에 보관하세요. 창을 닫으면 다시 볼 수 없어요.</small>
+              <textarea readonly id=keyText rows=4 aria-label="개인 복구 키"></textarea>
+              <button id=copyKey>복구 키 복사</button>
               <p class=hint>아이폰은 파일 앱에서 iCloud Drive에, 안드로이드는 Google Drive에 보관할 수 있어요. 새 기록은 다시 백업해 주세요. 자동 동기화되지 않아요.</p>`;
+            $("keyText").value=recovery;
+            $("copyKey").onclick=async()=>{
+              try{await navigator.clipboard.writeText(recovery);$("copyKey").textContent="복사했어요"}
+              catch{$("keyText").select();$("copyKey").textContent="선택한 키를 복사해 주세요"}
+            };
             url=URL.createObjectURL(file);
             $("downloadBackup").onclick=()=>{
               const a=document.createElement("a");a.href=url;a.download=file.name;out.append(a);a.click();a.remove();
@@ -241,7 +282,7 @@ const moneyStore = (() => {
             }
           }
         }catch{
-          status.textContent=importing?"비밀번호가 다르거나 파일이 손상됐어요. 기존 자료는 변경되지 않았어요.":"백업을 만들지 못했어요. 저장된 원본과 브라우저 저장 공간을 확인해 주세요.";
+          status.textContent=importing?"비밀번호 또는 복구 키가 다르거나 파일이 손상됐어요. 기존 자료는 변경되지 않았어요.":"백업을 만들지 못했어요. 저장된 원본과 브라우저 저장 공간을 확인해 주세요.";
         }finally{lock(false)}
       };
     }
