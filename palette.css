@@ -246,3 +246,5 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .penBar select{width:clamp(150px,38vw,245px);margin:0;border-radius:12px;padding:9px 12px;font-weight:700;text-overflow:ellipsis}
 .penBar small{line-height:1.5}
 @media(max-width:720px){.penBar{gap:6px}.penBar label{width:100%}.penBar select{flex:1;min-width:0}.penBar small{font-size:12px}}
+#importNotice{flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}#importNotice button{padding:6px 10px;font-size:13px}
+#importNotice[hidden]{display:none}
