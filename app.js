@@ -163,15 +163,10 @@
     ["path", { d: "M8 18h.01" }]
   ];
 
-  // work/node_modules/lucide/dist/esm/icons/camera.mjs
-  var Camera = [
-    [
-      "path",
-      {
-        d: "M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"
-      }
-    ],
-    ["circle", { cx: "12", cy: "13", r: "3" }]
+  var Screenshot = [
+    ["rect", { x:"3", y:"3", width:"18", height:"18", rx:"3" }],
+    ["circle", { cx:"8.5", cy:"8.5", r:"1.5" }],
+    ["path", { d:"M3 17l5-5 4 4 5-6 4 4" }]
   ];
 
   // work/node_modules/lucide/dist/esm/icons/chevron-right.mjs
@@ -292,7 +287,7 @@
   };
 
   // work/main.js
-  var icons = () => createIcons({ icons: { LayoutDashboard, ReceiptText, Calculator, Camera, BookOpenCheck, Upload, Download, ChevronRight, X, Trash2: Trash, Plus, FileSpreadsheet } });
+  var icons = () => createIcons({ icons: { LayoutDashboard, ReceiptText, Calculator, Screenshot, BookOpenCheck, Upload, Download, ChevronRight, X, Trash2: Trash, Plus, FileSpreadsheet } });
   var $ = (s) => document.querySelector(s);
   var main = $("main");
   var dlg = $("dialog");
@@ -635,7 +630,7 @@
   function showPhoto(el,canvas,text,tsv){
     const {date,source,result,skipped}=readPhoto(text,tsv);
     const untouched=$(".entry")&&![...$("#lines").querySelectorAll("input")].some(x=>x.value||x.dataset.changed);
-    el.innerHTML=`<b>${!untouched?"직접 입력한 내역을 유지했어요.":result.length?Math.min(result.length,100)+"건을 읽었어요.":"금액을 찾지 못했어요. 사진을 보고 직접 입력해 주세요."}</b>
+    el.innerHTML=`<b>${!untouched?"직접 입력한 내역을 유지했어요.":result.length?Math.min(result.length,100)+"건을 읽었어요.":"금액을 찾지 못했어요. 캡쳐본을 보고 직접 입력해 주세요."}</b>
     ${skipped||result.length>100?"<p>일부 줄은 자동 입력하지 못했어요. 빠진 작품은 아래에서 추가하세요.</p>":""}
     <div id=photoStatus role=status></div><details><summary>인식한 글자 보기</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(text)}</pre></details>`;
     for(const [input,field] of [[$("#fm"),date],[$("#fs"),source]]){
@@ -762,7 +757,7 @@
     let worker;
     try {
       let base = new URL("./ocr",document.baseURI).href;
-      el.textContent = "사진을 읽고 있어요. 첫 실행에는 시간이 조금 걸려요.";
+      el.textContent = "캡쳐본을 읽고 있어요. 첫 실행에는 시간이 조금 걸려요.";
       worker = await Tesseract.createWorker(["kor", "eng"], 1, { workerPath: base + "/worker.min.js", corePath: base, langPath: base, logger: (m2) => {
         if (m2.status === "recognizing text") el.textContent = "글자 인식 중 " + Math.round(m2.progress * 100) + "%";
       } });
@@ -805,7 +800,7 @@
       review();
     } catch (e) {
       console.warn(e);
-      el.textContent = "사진을 읽지 못했어요. 원본을 보면서 아래에 직접 입력해 주세요.";
+      el.textContent = "캡쳐본을 읽지 못했어요. 원본을 보면서 아래에 직접 입력해 주세요.";
     } finally {
       if (worker) worker.terminate();
     }
@@ -1286,7 +1281,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     }
     const displayMonth = month || current;
     const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${books.length}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
-    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=camera></i>사진 찍기</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 사진을 찍어 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
+    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
 <section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
 ${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}</section>
@@ -1466,28 +1461,35 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     };
     input.click();
   }
-  function upload(id = null, camera = false) {
+  function upload(id = null, screenshot = false) {
     const oldPens=new Set(id?data.filter(r=>r.id===id).map(penOf):[]);
     if(oldPens.size>1&&!confirm("여러 필명의 내역이 함께 교체돼요. 새 파일에 필명 열이 없으면 기존 필명 구분이 사라져요. 계속할까요?"))return;
     replaceId = id;
-    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<label style="margin-top:18px">엑셀·CSV, 사진 또는 PDF 선택<input id=chooseStatement type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label>
+    dlg.innerHTML = title(id ? "수정본으로 교체" : screenshot ? "캡쳐본 가져오기" : "정산서 가져오기") + `
+    <p class=hint id=imageQuality>캡쳐본의 화질에 따라 글자나 금액을 잘못 읽거나 인식하지 못할 수 있어요. 저장 전에 원본과 비교해 주세요.</p>
+    <label>${screenshot?"캡쳐본 선택":"엑셀·CSV, 캡쳐본 또는 PDF 선택"}<input id=chooseStatement type=file aria-describedby="imageQuality" accept="${screenshot?".png,.jpg,.jpeg,.webp,.heic,.heif,image/png,image/jpeg,image/webp,image/heic,image/heif":".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp"}" onchange="loadFile(this.files[0])"></label>
     <div id=body></div>
     <div id=fileExtras><button id=bookPick>엑셀 미리보기 (.xlsx)</button>
-    <details style="margin-top:16px"><summary>추가 설정 · 파일 연결 · 카메라</summary>
-    ${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>확인 후 자동 기록</label>':""}
-    ${!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>처음 확인한 파일의 변경 사항은 이 페이지가 열린 동안 자동 반영돼요.</p>':""}
-    <input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><button class=plain onclick="template()">연습용 엑셀 받기</button></details></div>`;
+    <details style="margin-top:16px"><summary>추가 설정${screenshot?"":" · 파일 연결"}</summary>
+    ${!screenshot&&!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>확인 후 자동 기록</label>':""}
+    ${!screenshot&&!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>처음 확인한 파일의 변경 사항은 이 페이지가 열린 동안 자동 반영돼요.</p>':""}
+    ${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><button class=plain onclick="template()">연습용 엑셀 받기</button></details></div>`;
     dlg.showModal();
     icons();
     dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
     $("#bookPick").onclick=pickWorkbook;
+    if(screenshot){
+      $("#bookPick").remove();
+      $("#fileExtras .plain").remove();
+      $("#fileExtras details small").textContent="캡쳐본에 사용할 필명을 선택하거나 입력하세요.";
+    }
     if($("#linkFile"))$("#linkFile").onclick=async()=>{
       try{
         const [handle]=await window.showOpenFilePicker({types:[{description:"엑셀·CSV",accept:{"application/vnd.ms-excel":[".xls",".xlsx",".csv"]}}]});
         if(handle&&dlg.open)await loadFile(await handle.getFile(),handle);
       }catch(e){if(e.name!=="AbortError")alert("파일 연결이 어려워요. 아래 파일 선택을 이용해 주세요.")}
     };
-    if (camera) $("#cam").click();
+
   }
   dlg.onclose = () => {
     scanID++;
