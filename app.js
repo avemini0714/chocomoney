@@ -1348,9 +1348,13 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const oldPens=new Set(id?data.filter(r=>r.id===id).map(penOf):[]);
     if(oldPens.size>1&&!confirm("여러 필명의 내역이 함께 교체돼요. 새 파일에 필명 열이 없으면 기존 필명 구분이 사라져요. 계속할까요?"))return;
     replaceId = id;
-    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<button id=bookPick>엑셀 미리보기 (.xlsx)</button>${dateNotice}<p class=hint>정산서의 지급일을 입금월로 사용해요. 라돌체비타 작품별 인세 양식은 판매월 다음 달로 기록해요. 실제 입금일이 다르면 자동 기록을 끄고 확인하세요. 중복은 건너뛰어요. 필명이나 분야를 지정하려면 파일 선택 전에 입력해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p>${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>엑셀·CSV 자동 기록</label>':""}
-    ${!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>이 페이지를 열어 둔 동안 선택한 파일 하나의 저장 내용을 반영해요. 새로고침하면 연결이 끝나요.</p>':""}
-    <label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
+    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<label style="margin-top:18px">엑셀·CSV, 사진 또는 PDF 선택<input id=chooseStatement type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label>
+    <div id=body></div>
+    <div id=fileExtras><button id=bookPick>엑셀 미리보기 (.xlsx)</button>
+    <details style="margin-top:16px"><summary>추가 설정 · 파일 연결 · 카메라</summary>
+    ${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>확인 후 자동 기록</label>':""}
+    ${!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>처음 확인한 파일의 변경 사항은 이 페이지가 열린 동안 자동 반영돼요.</p>':""}
+    <input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><button class=plain onclick="template()">연습용 엑셀 받기</button></details></div>`;
     dlg.showModal();
     icons();
     dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
@@ -1470,11 +1474,11 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     return rows;
   }
-  function showRoyalties(parts,f,handle){
+  function showRoyalties(parts,f,handle,source,delay){
     const body=$("#body"),prefsKey="chocomoney.royalty."+norm(f.name);
     let saved;
     try{saved=JSON.parse(localStorage.getItem(prefsKey))}catch{}
-    const settings={source:saved?.source||"라돌체비타",delay:saved?.delay??1,subtotal:!!saved?.subtotal,
+    const settings={source,delay,subtotal:false,
       kind:$("#importKind").value,pen:dlg.querySelector("[name=pen]").value.trim()};
     if(saved&&settings.kind===kinds[0])$("#importKind").value=settings.kind=saved.kind;
     const watch=handle?{handle,defaults:settings,stamp:f.lastModified+":"+f.size,months:{},royalty:true}:null;
@@ -1520,7 +1524,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     dlg.querySelector("[name=pen]").oninput=update;
     update();
   }
-  function statementSheet(a,name,filename){
+  function statementSheet(a,name,filename,sourceHint="",monthHint=""){
     const royalty=royaltySheet(a,name,filename);
     if(royalty)return royalty;
     const h=a.findIndex(r=>r.some(v=>cleanHeader(v)==="플랫폼")&&r.some(v=>/^작가정산(액)?(\(|$)/.test(cleanHeader(v)))&&r.some(v=>/^운영수수료/.test(cleanHeader(v))));
@@ -1567,12 +1571,12 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     // Only bypass the mapping screen for unambiguous, row-based paid amounts.
     const header=a[0]?.map(cleanHeader)||[],ix=columns(header);
-    if(ix.slice(0,4).some(j=>j<0)||! /^(입금|실입금|실제입금|지급)(일|월|일자|년월|날짜)$/.test(header[ix[2]])||
+    if(ix[0]<0||ix[1]<0||(!monthHint&&! /^(입금|실입금|실제입금|지급)(일|월|일자|년월|날짜)$/.test(header[ix[2]]))||
       header.some((v,j)=>v&&!ix.includes(j))||ix[10]>=0)return null;
     const lines=[];
     for(const r of a.slice(1).filter(r=>r.some(v=>v!==""))){
       const get=k=>norm(r[ix[k]]),num=k=>get(k)===""?null:Number(moneyText(get(k)).replaceAll(",",""));
-      const m=parseMonth(r[ix[2]]),n=num(1),s=get(3),t=get(0);
+      const m=monthHint||parseMonth(r[ix[2]]),n=num(1),s=sourceHint||get(3),t=get(0);
       if(!m||!s||!t||!/^[-+]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(moneyText(get(1)))||/^(총?합계|총계|소계|total)$/i.test(t)||!Number.isSafeInteger(n)||
         [4,5,7,8].some(k=>get(k)&&!Number.isSafeInteger(num(k)))||(get(9)&&!kinds.includes(get(9)))||
         (num(4)!=null&&num(5)!=null&&num(4)-num(5)!==n))return null;
@@ -1580,11 +1584,11 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     return lines.length?{name,lines}:null;
   }
-  function unpack(book,f){
+  function unpack(book,f,sourceHint="",monthHint=""){
     const parts=book.SheetNames.map((name,i)=>{
       if(book.Workbook?.Sheets?.[i]?.Hidden)return null;
       const a=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:"",range:0,blankrows:true});
-      return statementSheet(a,name,norm(f.name));
+      return statementSheet(a,name,norm(f.name),sourceHint,monthHint);
     });
     if(parts.some(x=>!x)){
       if(parts.some(x=>x?.summary))throw Error("상세 내역 중 인식하지 못한 시트가 있어요. 시트를 확인해 주세요.");
@@ -1663,9 +1667,9 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     return "";
   }
-  function showStatement(parts,f,handle){
+  function showStatement(parts,f,handle,source,monthHint){
     const defaults={kind:$("#importKind").value,pen:dlg.querySelector("[name=pen]").value.trim()};
-    const watch=handle?{handle,defaults,stamp:f.lastModified+":"+f.size,months:{}}:null;
+    const watch=handle?{handle,source,monthHint,defaults,stamp:f.lastModified+":"+f.size,months:{}}:null;
     const incoming=()=>flatten(parts,f,defaults);
     let reason="";
     if(!replaceId&&!demo&&$("#autoRecord").checked&&!/연습용/.test(f.name)&&parts.every(p=>!p.summary||p.m&&p.source)){
@@ -1708,8 +1712,10 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if(stamp===w.stamp)return;
       const buf=await f.arrayBuffer();
       if(w!==linked||dlg.open||demo)return;
-      const parts=unpack(workbookFor(f,buf),f);
+      const parts=unpack(workbookFor(f,buf),f,w.source,w.monthHint);
       if(!parts)throw Error("양식이 바뀌었어요.");
+      if(w.source)for(const p of parts)if(p.summary)p.source=w.source;
+      if(w.monthHint)for(const p of parts)if(!p.m)p.m=w.monthHint;
       for(const p of parts)if(w.months[p.name])Object.assign(p,w.months[p.name]);
       if(!!parts[0].royalty!==!!w.royalty)throw Error("양식이 바뀌었어요.");
       const issue=saveAuto(w.royalty?royaltyRows(parts,f,w.defaults):flatten(parts,f,w.defaults),w,true);
@@ -1719,17 +1725,92 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if(linked===w){linked=null;importNotice("연결 중단 · "+e.message+" 파일을 다시 선택해 주세요.")}
     }finally{polling=false}
   },4000);
+  function confirmSpreadsheet(f,handle){
+    const parts=unpack(wb,f);
+    const royalty=parts?.[0]?.royalty;
+    const sources=new Set(parts?.flatMap(p=>p.summary?[p.source]:p.lines.map(r=>r.s)).filter(Boolean));
+    let missing=parts?parts.some(p=>p.summary&&!p.m&&!p.royalty):false;
+    if(!parts){
+      const tables=wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",range:0}));
+      const dates=new Set();
+      let paid=false,wide=false;
+      for(const a of tables){
+        const i=a.slice(0,100).findIndex(r=>columns(r)[0]>=0);
+        if(i<0)continue;
+        const ix=columns(a[i]);
+        wide ||= a[i].some(monthLabel);
+        for(const r of a.slice(i+1)){
+          if(!norm(r[ix[0]]))continue;
+          if(ix[3]>=0&&norm(r[ix[3]]))sources.add(norm(r[ix[3]]));
+          const m=parseMonth(r[ix[2]]);
+          if(m){
+            dates.add(m);
+            paid ||= /^(실제|실)?(입금|지급)/.test(cleanHeader(a[i][ix[2]]));
+          }
+        }
+      }
+      missing=!paid&&!wide&&dates.size<2;
+    }
+    const multi=sources.size>1;
+    const publisher=royalty?"라돌체비타":sources.size===1?[...sources][0]:"";
+    const body=$("#body");
+    body.innerHTML=`<form id=confirmBook>
+      <small>${esc(f.name)}</small>
+      <label>출판사 이름<input id=publisherName required placeholder="출판사 이름을 입력하세요" value="${esc(multi?"파일에 적힌 출판사별로 정리":publisher)}" ${multi?"readonly":""}></label>
+      ${missing?`<label>입금월인가요? <small>(판매월이 아니라 입금월입니다)</small><input required type=month id=depositMonth></label>`:""}
+      ${royalty?`<p class=hint id=paymentRule>판매월 다음 달을 입금월로 기록해요.</p><label id=delayChoice hidden>입금월인가요? <small>(판매월이 아니라 입금월입니다)</small><select id=paymentDelay><option value="">입금 시점 선택</option>${Array.from({length:13},(_,i)=>`<option value="${i}">${i?i+"개월 뒤":"표에 적힌 달"}</option>`).join("")}</select></label>`:""}
+      ${!missing&&!royalty?'<p class=hint>실제 입금일 기준으로 기록해 주세요.</p>':""}
+      <button class=primary type=submit>확인</button>
+    </form>`;
+    const field=$("#publisherName");
+    function sync(){
+      field.setCustomValidity(field.value.trim()?"":"출판사 이름을 입력하세요.");
+      if(royalty){
+        const known=field.value.trim()==="라돌체비타";
+        $("#delayChoice").hidden=known;
+        $("#paymentRule").hidden=!known;
+        $("#paymentDelay").required=!known;
+      }
+    }
+    field.oninput=sync;sync();
+    $("#confirmBook").onsubmit=e=>{
+      e.preventDefault();
+      const source=multi?"":field.value.trim(),date=$("#depositMonth")?.value||"";
+      const parsed=parts||unpack(wb,f,source,date);
+      if(parsed?.some(p=>p.summary)&&parsed.some(p=>!p.summary)){
+        body.innerHTML="<p class=hint>다른 양식이 섞여 있어요. 양식별로 나눠서 가져와 주세요.</p>";return;
+      }
+      if(!parsed){
+        if(handle)alert("이 양식은 파일 연결을 지원하지 않아요. 열을 확인해 주세요.");
+        sheet(source,date);return;
+      }
+      if(royalty){
+        showRoyalties(parsed,f,handle,source,source==="라돌체비타"?1:+$("#paymentDelay").value);
+        return;
+      }
+      for(const p of parsed){
+        if(source)p.source=source;
+        if(!p.m&&date)p.m=date;
+        for(const r of p.lines)if(source&&r.s)r.s=source;
+      }
+      if(parsed.some(p=>p.summary)||!replaceId&&!demo&&$("#autoRecord").checked)
+        showStatement(parsed,f,handle,source,date);
+      else sheet(source,date);
+    };
+  }
   async function loadFile(f,handle=null) {
     if (!f) return;
     $("#importKind").onchange=()=>{if($("#preview"))review()};
     dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
     file = f;
+    $("#fileExtras details").open=false;
     scanID++;
     let body = $("#body");body.oninput=body.onchange=null;valid=[];sheets=[];
     body.innerHTML = "<p class=hint>읽는 중…</p>";
     try {
       if (/\.(pdf|png|webp|heic|heif|jpe?g)$/i.test(f.name)) {
         if (url) URL.revokeObjectURL(url);
+        $("#fileExtras details").open=true;
         url = URL.createObjectURL(f.slice(0, f.size, /\.pdf$/i.test(f.name) ? "application/pdf" : "image/" + f.name.split(".").pop().toLowerCase().replace("jpg", "jpeg")));
         body.innerHTML = (/\.pdf$/i.test(f.name) ? `<iframe title="정산서" src="${url}" width="100%" height="300"></iframe><a href="${url}" target=_blank rel=noopener>PDF 새 창에서 보기</a>` : `<div class=scroll><a href="${url}" target=_blank rel=noopener><img style="width:100%" src="${url}"></a></div>`) + `<p class=hint>실제 입금월과 금액을 확인하세요. 차감 전 발생액을 입력하세요. 이미 차감된 금액이라면 차감액을 또 적지 마세요.</p><div class=fields><label>정산월 (입금 기준)<input type=month id=fm value="${current}"></label><label>정산처<input id=fs placeholder="출판사명"></label></div><div id=lines></div><button class=plain onclick="line()">＋ 작품 추가</button><div id=preview></div>`;
         line();
@@ -1745,17 +1826,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       let buf = await f.arrayBuffer();
       if (file !== f || !body.isConnected) return;
       wb=workbookFor(f,buf);
-      const parts=unpack(wb,f);
-      if(parts&&(parts.some(p=>p.summary)||!replaceId&&!demo&&$("#autoRecord").checked)){
-        if(parts.some(p=>p.summary)&&parts.some(p=>!p.summary)){
-          body.innerHTML="<p class=hint>다른 양식이 섞여 있어요. 양식별로 나눠서 가져와 주세요.</p>";return;
-        }
-        if(parts[0].royalty)showRoyalties(parts,f,handle);
-        else showStatement(parts,f,handle);
-        return;
-      }
-      if(handle)alert("이 양식은 파일 연결을 지원하지 않아요. 아래에서 열을 확인하고 가져와 주세요.");
-      sheet();
+      confirmSpreadsheet(f,handle);
     } catch(e) {
       if(e.message.startsWith("상세 내역")){body.innerHTML='<p class=hint>'+esc(e.message)+'</p>';return}
       body.innerHTML = "<p class=hint>파일을 읽지 못했어요. 암호를 풀거나 XLSX, CSV로 다시 저장해 주세요.</p>";
@@ -1805,7 +1876,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     sh.date=month.length===7?month:month&&sh.year?sh.year+"-"+month:"";
     sh.short=month.length===2?month:"";
   }
-  function sheet(){
+  function sheet(sourceHint="",monthHint=""){
     skipSaved=true;
     sheets=wb.SheetNames.map((name,i)=>{
       const ws=wb.Sheets[name];
@@ -1824,6 +1895,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       });
       const sh={name,rows,head,commonTitle:"",source:"",hidden:!!wb.Workbook?.Sheets?.[i]?.Hidden};
       analyse(sh);
+      if(sourceHint){sh.source=sourceHint;sh.ix[3]=-1}
+      if(monthHint&&!sh.wide){sh.date=monthHint;sh.ix[2]=-1}
       sh.on=!sh.hidden&&sh.ix[0]>=0&&(sh.wide||sh.ix[1]>=0)&&!/(요약|집계|합계|총계|통계|summary)/i.test(name);
       return sh;
     });

@@ -261,3 +261,9 @@ dialog.bookViewer{width:min(1100px,96%);max-height:94dvh;overflow:auto}
 .bookGrid thead th:first-child{left:0;z-index:2}
 .bookPages{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
 .bookPages button{font-size:12px;padding:6px 8px}
+#confirmBook{display:grid;gap:14px;padding:16px 0 8px}
+#confirmBook :is(label,input,p,button){margin:0}
+#confirmBook input{margin-top:6px}
+#confirmBook [hidden]{display:none}
+#confirmBook small{overflow-wrap:anywhere}
+#fileExtras summary{color:var(--ink);font-size:14px}
