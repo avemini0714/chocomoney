@@ -279,3 +279,13 @@ dialog.bookViewer{width:min(1100px,96%);max-height:94dvh;overflow:auto}
 #quickForm .primary{width:100%}
 #quickForm [role=status]{color:var(--accent)}
 @media(max-width:600px){.quickRow{grid-template-columns:minmax(0,1fr)}}
+#backupOpen{margin:8px 0;padding:7px 12px;background:var(--ink);color:var(--card);font-size:13px}
+dialog.backupDialog{width:min(500px,94%);line-height:1.6}
+.backupTabs{margin:18px 0 10px}
+.backupTabs button{flex:1}
+#backupBody{font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
+#backupBody label{display:block;margin:14px 0}
+#backupBody input:not([type=checkbox]){display:block;width:100%;margin-top:5px}
+#backupBody button.primary{width:100%}
+#backupBody input[type=checkbox]{width:auto;margin-right:6px}
+#backupStatus{color:var(--ink);font-weight:700}

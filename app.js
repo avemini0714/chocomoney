@@ -291,7 +291,7 @@
   var $ = (s) => document.querySelector(s);
   var main = $("main");
   var dlg = $("dialog");
-  var key = "chocomoney.note.v1";
+  var key = moneyStore.prefix+"chocomoney.note.v1";
   var data = JSON.parse(localStorage.getItem(key) || "[]");
   var demo = false;
   var tab = 0;
@@ -340,7 +340,7 @@
   var imageDB;
   var ready = new Promise((resolve) => {
     try {
-      const request = indexedDB.open("chocomoney.note.covers", 1);
+      const request = indexedDB.open(moneyStore.prefix+"chocomoney.note.covers", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("images");
       request.onerror = () => resolve(false);
       request.onsuccess = () => {
@@ -825,7 +825,7 @@
   Object.assign(sample.at(-3), { md: 5e4 });
   Object.assign(sample.at(-6), { adv: 15e4 });
   Object.assign(sample.at(-2), { ad: 7e4 });
-  var ruleKey = "chocomoney.note.minimum.v1";
+  var ruleKey = moneyStore.prefix+"chocomoney.note.minimum.v1";
   var realRules = new Map(JSON.parse(localStorage.getItem(ruleKey) || "[]"));
   var practiceRules = /* @__PURE__ */ new Map([["봄날출판사", 5e4]]);
   var rules = () => demo ? practiceRules : realRules;
@@ -931,7 +931,7 @@
     }
     return { projected, states, verified };
   }
-  var paymentsKey = "chocomoney.note.receipts.v1";
+  var paymentsKey = moneyStore.prefix+"chocomoney.note.receipts.v1";
   var savedPayments = JSON.parse(localStorage.getItem(paymentsKey) || "[]");
   var practicePayments = [];
   var receipts = () => demo ? practicePayments : savedPayments;
@@ -1028,7 +1028,7 @@
     let before = Math.round(Math.max(0, base - mg) * pct), after = Math.max(0, Math.round(base * pct) - mg), choice = method.selectedIndex === 1 ? before : after;
     box.innerHTML = `매출에서 먼저 차감 \xB7 ${won(before)}<br>작가 몫에서 차감 \xB7 ${won(after)}<br><b>입력액 − 선택한 계산액　${won(amount - choice)}</b><br><small>원 단위 반올림. 세금, 이월, 신규 선지급금은 계산에서 제외해요. 비교 기준이 같은지 확인하세요.</small>`;
   }
-  var taxKey = "chocomoney.note.tax1";
+  var taxKey = moneyStore.prefix+"chocomoney.note.tax1";
   var lastYear = now.getFullYear() - 1;
   var taxYear = lastYear;
   var actual = JSON.parse(localStorage.getItem(taxKey) || "[]");
@@ -1224,7 +1224,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     }).join("")}</div>
  <p class=muted>정산 내역 기준으로 계산해요. 이월금은 입금 확인한 달에만 포함해요. 대시는 기록이 없는 달이에요.</p></details></section>`;
   }
-  const bankKey="chocomoney.note.publisherBank.v1";
+  const bankKey=moneyStore.prefix+"chocomoney.note.publisherBank.v1";
   const practiceBank=new Map(), bank=new Map(JSON.parse(localStorage.getItem(bankKey)||"[]"));
   let bankRows=[];
   function platformName(x){
@@ -1303,7 +1303,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
 <section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
 ${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}</section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
-${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "이 브라우저에만 저장돼요. 브라우저 데이터를 지우기 전에 엑셀로 백업하세요."}</footer>`;
+${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "이 브라우저에만 저장돼요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
     if (tab && all.length) search(find);
     icons();
   }
@@ -1329,7 +1329,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   let archiveDB;
   async function archive(action,id,value){
     const db=await (archiveDB??=new Promise((resolve,reject)=>{
-      const open=indexedDB.open("chocomoney.originals",1);
+      const open=indexedDB.open(moneyStore.prefix+"chocomoney.originals",1);
       open.onupgradeneeded=()=>open.result.createObjectStore("files");
       open.onerror=()=>reject(open.error);
       open.onsuccess=()=>resolve(open.result);
@@ -1774,7 +1774,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     return rows;
   }
   async function showRoyalties(parts,f,handle,source,delay){
-    const body=$("#body"),prefsKey="chocomoney.royalty."+norm(f.name);
+    const body=$("#body"),prefsKey=moneyStore.prefix+"chocomoney.royalty."+norm(f.name);
     let saved;
     try{saved=JSON.parse(localStorage.getItem(prefsKey))}catch{}
     const settings={source,delay,subtotal:false,
