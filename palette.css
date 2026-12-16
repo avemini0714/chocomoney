@@ -226,3 +226,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .firstUse .empty{padding:24px 14px;align-content:center;word-break:keep-all}
 .firstUse .empty:only-child{grid-column:1/-1}
 .firstUse .empty button{margin:16px auto 0}
+.sampleHint{display:flex;width:min(1120px,92%);margin:0 auto;justify-content:flex-end;padding:4px 0 12px}
+.sampleBubble{position:relative;display:flex;align-items:center;background:var(--primary);border-radius:14px;box-shadow:0 3px 8px #0f3f4922}
+.sampleBubble:before{content:"";position:absolute;right:calc(var(--tip) - 7px);top:-7px;border:7px solid transparent;border-bottom:8px solid var(--primary);border-top:0}
+.sampleBubble button{color:#fff8eb;background:transparent;border:0;font-size:13px;padding:0 4px 0 13px;min-height:38px;gap:7px}
+.sampleBubble button span{color:#ffda88;font-size:18px}
+.sampleBubble button:last-child{font:20px/1 sans-serif;padding:0 12px;color:#fff8eb}
+.sampleBubble button:focus-visible{outline:2px solid #ffda88;outline-offset:-3px}
+.toggle button.samplePulse{color:var(--accent);border-radius:7px}
+@media(prefers-reduced-motion:no-preference){
+ .sampleBubble{animation:pointUp 1s ease-in-out .2s 3}
+ .toggle button.samplePulse{animation:sampleRing 1s ease-in-out .2s 3}
+}
+@keyframes pointUp{0%,100%{transform:translateY(0)}45%{transform:translateY(-5px)}}
+@keyframes sampleRing{0%,100%{box-shadow:0 0 0 0 #7f050800}45%{box-shadow:0 0 0 3px #7f050843}}

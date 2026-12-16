@@ -1561,3 +1561,39 @@ lucide/dist/esm/lucide.mjs:
    * See the LICENSE file in the root directory of this source tree.
    *)
 */
+
+(() => {
+  const key = "chocomoney.sampleHint.v1";
+  const sample = document.querySelector('[data-mode="sample"]');
+  if (!sample || localStorage.getItem(key)) return;
+  const hint = document.createElement("div");
+  hint.className = "sampleHint";
+  hint.innerHTML = `<div class="sampleBubble">
+    <button type="button" id="sampleTip"><span aria-hidden="true">✦</span> 예시로 먼저 둘러보세요</button>
+    <button type="button" aria-label="예시 안내 닫기">×</button>
+  </div>`;
+  document.querySelector("header").append(hint);
+  sample.setAttribute("aria-describedby","sampleTip");
+  sample.classList.add("samplePulse");
+  const align = () => {
+    const target = sample.getBoundingClientRect();
+    hint.style.setProperty("--tip", (hint.getBoundingClientRect().right - target.right + target.width / 2) + "px");
+  };
+  const observer = new ResizeObserver(align);
+  observer.observe(sample);
+  observer.observe(hint);
+  align();
+  function close() {
+    observer.disconnect();
+    hint.remove();
+    sample.removeAttribute("aria-describedby");
+    sample.classList.remove("samplePulse");
+    document.removeEventListener("click", close);
+    document.removeEventListener("keydown", escape);
+  }
+  function escape(e) { if (e.key === "Escape") close(); }
+  hint.querySelector("#sampleTip").onclick = () => { sample.click(); sample.focus(); };
+  document.addEventListener("click", close);
+  document.addEventListener("keydown", escape);
+  try { localStorage.setItem(key,"1"); } catch {}
+})();
