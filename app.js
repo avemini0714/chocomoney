@@ -533,7 +533,7 @@
     }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">분야, 작품명과 정산처가 같은 기록을 합산해요. ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : "직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
   }
   function records(a) {
-    return a.map((r, i) => `<div class="item row wrap">${coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}</small><br><b>${esc(r.t)}</b><div class=muted>${esc(r.f)}</div></div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
+    return a.map((r, i) => `<div class="item row wrap">${coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}</small><br><b>${esc(r.t)}</b><div class=muted>${esc(r.f)}</div>${r.royaltyMonth?`<small>판매월 ${esc(r.royaltyMonth)}${r.royaltyNote?" · "+esc(r.royaltyNote):""}</small>`:""}</div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
   }
   // Tesseract TSV level 4 is a line, level 5 is a word with a confidence score.
   function readPhoto(text,tsv){
@@ -1348,7 +1348,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const oldPens=new Set(id?data.filter(r=>r.id===id).map(penOf):[]);
     if(oldPens.size>1&&!confirm("여러 필명의 내역이 함께 교체돼요. 새 파일에 필명 열이 없으면 기존 필명 구분이 사라져요. 계속할까요?"))return;
     replaceId = id;
-    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<button id=bookPick>엑셀 미리보기 (.xlsx)</button>${dateNotice}<p class=hint>정산서의 지급일을 입금월로 사용해요. 실제 입금일이 다르면 자동 기록을 끄고 확인하세요. 중복은 건너뛰어요. 필명이나 분야를 지정하려면 파일 선택 전에 입력해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p>${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>엑셀·CSV 자동 기록</label>':""}
+    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `<button id=bookPick>엑셀 미리보기 (.xlsx)</button>${dateNotice}<p class=hint>정산서의 지급일을 입금월로 사용해요. 라돌체비타 작품별 인세 양식은 판매월 다음 달로 기록해요. 실제 입금일이 다르면 자동 기록을 끄고 확인하세요. 중복은 건너뛰어요. 필명이나 분야를 지정하려면 파일 선택 전에 입력해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p>${!id&&!demo?'<label class=checkLine><input type=checkbox id=autoRecord checked>엑셀·CSV 자동 기록</label>':""}
     ${!id&&!demo&&window.showOpenFilePicker?'<button id=linkFile>엑셀 파일 연결</button><p class=hint>이 페이지를 열어 둔 동안 선택한 파일 하나의 저장 내용을 반영해요. 새로고침하면 연결이 끝나요.</p>':""}
     <label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button>${penField(id?oldPens.size===1?[...oldPens][0]:"":demo?"":pen||"")}<small>엑셀의 필명 열이 비어 있으면 이 필명을 사용해요.</small><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
     dlg.showModal();
@@ -1395,7 +1395,134 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     return lines.filter(r=>r.gross||r.platformAmount);
   }
+  // A worksheet per title, with repeated month headings and optional older monthly totals.
+  function royaltySheet(a,name,filename){
+    const months="JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+    const heading=v=>norm(v).toUpperCase().match(/^(\d{4})[.년\s/-]+([A-Z]{3}|\d{1,2})월?$/);
+    const isHeader=r=>cleanHeader(r[0])==="판매처"&&cleanHeader(r[4])==="작가정산액"&&cleanHeader(r[6])==="최종적립인세";
+    if(!a.some(isHeader)||!a.some(r=>heading(r[0])))return null;
+    const aliases=[...new Set(a.flat().map(v=>typeof v==="string"&&norm(v).match(/^필명\s*[:：]\s*(.+)$/)?.[1]).filter(Boolean))];
+    checkStatement(aliases.length<=1);
+    const pen=aliases[0]||filename.match(/^\[([^\]]+)\]/)?.[1]?.trim()||"";
+    const blocks=[],seen=new Set();
+    let active=null,year="",annual=null,prior=0;
+    function add(m,rows,total){
+      checkStatement(!seen.has(m)&&Number.isFinite(total));
+      seen.add(m);
+      const detail=rows.reduce((s,r)=>s+r.n,0);
+      blocks.push({m,rows,total,detail,diff:Math.abs(total-detail)>0.001});
+    }
+    for(const r of a){
+      if(!r.some(v=>v!==""))continue;
+      const d=heading(r[0]);
+      if(d){
+        checkStatement(!active);
+        const mm=Number(d[2])||months.indexOf(d[2])+1;
+        checkStatement(mm>=1&&mm<=12);
+        active={m:d[1]+"-"+pad(mm),rows:[],header:false};
+      }else if(isHeader(r)){
+        checkStatement(active&&!active.header&&cleanHeader(r[1])==="판매량"&&cleanHeader(r[2])==="총매출"&&cleanHeader(r[3])==="판매처정산액"&&cleanHeader(r[5]).startsWith("원천징수"));
+        active.header=true;
+      }else if(active?.header){
+        if(!norm(r[0])||/^(소계|합계|총계)$/.test(norm(r[0]))){
+          checkStatement(r[6]!==""&&active.rows.length);
+          add(active.m,active.rows,r[6]);active=null;
+        }else{
+          checkStatement(r.slice(3,7).every(Number.isFinite)&&Math.abs(r[4]-r[5]-r[6])<1.01);
+          active.rows.push({platform:platformName(r[0]),platformAmount:r[3],gross:r[4],tax:r[5],n:r[6]});
+        }
+      }else if(/^\d{4}년$/.test(norm(r[5]))){
+        checkStatement(annual===null&&Number.isFinite(r[6]));
+        year=norm(r[5]).slice(0,4);annual=r[6];
+      }else if(r[5] instanceof Date){
+        const m=parseMonth(r[5]);
+        checkStatement(m.startsWith(year)&&Number.isSafeInteger(r[6]));
+        prior+=r[6];
+        add(m,[{platform:"",platformAmount:null,gross:null,tax:null,n:r[6]}],r[6]);
+      }else if(r[6]!==""||r[0]!=="")checkStatement(false);
+    }
+    checkStatement(!active&&blocks.length&&(annual===null||Math.abs(prior-annual)<0.001));
+    return {name,pen,blocks,royalty:true,summary:true};
+  }
+  function royaltyRows(parts,f,settings){
+    const rows=[];
+    for(const p of parts){
+      for(const b of p.blocks){
+        let net=0,gross=0,tax=0;
+        const start=rows.length;
+        for(const r of b.rows){
+          if(!r.n&&!r.gross&&!r.tax&&!r.platformAmount)continue;
+          const n=Math.round(net+r.n)-Math.round(net);
+          const g=r.gross==null?null:Math.round(gross+r.gross)-Math.round(gross);
+          const t=r.tax==null?null:Math.round(tax+r.tax)-Math.round(tax);
+          net+=r.n;gross+=r.gross||0;tax+=r.tax||0;
+          rows.push({t:p.name,pen:p.pen||settings.pen,kind:settings.kind,s:settings.source,
+            m:offset(b.m,settings.delay),platform:r.platform,platformAmount:r.platformAmount,
+            n,gross:g,tax:t,f:f.name,royaltyMonth:b.m});
+        }
+        if(b.diff){
+          const delta=Math.round(b.total)-Math.round(net);
+          if(settings.subtotal&&delta)rows.push({t:p.name,pen:p.pen||settings.pen,kind:settings.kind,s:settings.source,
+            m:offset(b.m,settings.delay),platform:"소계 조정",platformAmount:0,n:delta,gross:null,tax:null,f:f.name,royaltyMonth:b.m});
+          if(rows[start])rows[start].royaltyNote="판매처 합계 "+won(Math.round(net))+" · 파일 소계 "+won(Math.round(b.total))+" · 차이 "+won(Math.round(net)-Math.round(b.total));
+        }
+      }
+    }
+    return rows;
+  }
+  function showRoyalties(parts,f,handle){
+    const body=$("#body"),prefsKey="chocomoney.royalty."+norm(f.name);
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(prefsKey))}catch{}
+    const settings={source:saved?.source||"라돌체비타",delay:saved?.delay??1,subtotal:!!saved?.subtotal,
+      kind:$("#importKind").value,pen:dlg.querySelector("[name=pen]").value.trim()};
+    if(saved&&settings.kind===kinds[0])$("#importKind").value=settings.kind=saved.kind;
+    const watch=handle?{handle,defaults:settings,stamp:f.lastModified+":"+f.size,months:{},royalty:true}:null;
+    const issues=parts.flatMap(p=>p.blocks.filter(b=>b.diff).map(b=>
+      `<li>${esc(p.name)} · ${b.m}<br>판매처 합계 ${won(Math.round(b.detail))} / 파일 소계 ${won(Math.round(b.total))}</li>`));
+    let warning="";
+    if(!demo&&!replaceId&&settings.source&&$("#autoRecord").checked){
+      warning=saveAuto(royaltyRows(parts,f,settings),watch);
+      if(!warning)return;
+    }
+    body.innerHTML=`<div class=importBox><h2>작품별 인세 자동 정리</h2>
+      <p class=hint>시트 ${parts.length}개 · 필명 ${esc([...new Set(parts.map(p=>p.pen||"미지정"))].join(", "))}<br>라돌체비타 양식으로 인식했어요. 출판사와 입금 시점을 확인해 주세요. 소수점은 작품별 월 합계를 원 단위로 반올림해요. 월 합계만 있는 내역은 세금과 판매처를 비워 둬요.</p>
+      <div class=fields><label>출판사<input id=roySource required placeholder="출판사 이름" value="${esc(settings.source)}"></label>
+      <label>실제 입금월<select id=royDelay>${Array.from({length:13},(_,i)=>`<option value="${i}" ${settings.delay===i?"selected":""}>${i?i+"개월 뒤":"표에 적힌 달"}</option>`).join("")}</select></label></div>
+      ${issues.length?`<details><summary>판매처 합계와 소계가 다른 곳 ${issues.length}개</summary><ul>${issues.join("")}</ul></details>`:""}
+      <label>금액 기준<select id=royBasis><option value="detail">판매처별 최종 적립인세 합산</option><option value="total" ${settings.subtotal?"selected":""}>파일 소계 우선 · 차액은 소계 조정으로 표시</option></select></label>
+      <label class=checkLine><input type=checkbox id=royRemember checked>이 기기에서 같은 파일명에 이 설정 기억하기</label></div>
+      <div id=preview></div><p id=royWarning class=hint>${esc(warning)}</p>`;
+    function update(){
+      settings.source=$("#roySource").value.trim();
+      settings.delay=+$("#royDelay").value;
+      settings.subtotal=$("#royBasis").value==="total";
+      settings.pen=dlg.querySelector("[name=pen]").value.trim();
+      settings.kind=$("#importKind").value;
+      valid=royaltyRows(parts,f,settings);
+      const months=valid.map(r=>r.m).sort();
+      $("#preview").innerHTML=`<p>${months[0]||""} ~ ${months.at(-1)||""} · ${valid.length}건 · ${won(sum(valid))}</p>
+        <button class=primary ${settings.source&&valid.length?"":"disabled"}>전체 기록하기</button>
+        <details><summary>처음 100건 확인</summary>${table(valid.slice(0,100))}</details>`;
+      $("#preview button").onclick=()=>{
+        if(replaceId||demo)return commit();
+        const remember=$("#royRemember").checked;
+        const issue=saveAuto(valid,watch);
+        if(issue){$("#royWarning").textContent=issue;return}
+        try{
+          if(remember)localStorage.setItem(prefsKey,JSON.stringify(settings));
+          else localStorage.removeItem(prefsKey);
+        }catch{}
+      };
+    }
+    body.oninput=update;
+    $("#importKind").onchange=update;
+    dlg.querySelector("[name=pen]").oninput=update;
+    update();
+  }
   function statementSheet(a,name,filename){
+    const royalty=royaltySheet(a,name,filename);
+    if(royalty)return royalty;
     const h=a.findIndex(r=>r.some(v=>cleanHeader(v)==="플랫폼")&&r.some(v=>/^작가정산(액)?(\(|$)/.test(cleanHeader(v)))&&r.some(v=>/^운영수수료/.test(cleanHeader(v))));
     if(h>=2){
       const header=a[h].map(cleanHeader),p=header.indexOf("플랫폼");
@@ -1463,6 +1590,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if(parts.some(x=>x?.summary))throw Error("상세 내역 중 인식하지 못한 시트가 있어요. 시트를 확인해 주세요.");
       return null;
     }
+    if(parts.some(p=>p.royalty)&&!parts.every(p=>p.royalty))throw Error("상세 내역 양식이 섞여 있어요. 양식별로 나눠 주세요.");
     return parts;
   }
   let linked=null,undoImport=null;
@@ -1527,6 +1655,12 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     render();
     const skipped=incoming.length-fresh.length;
     importNotice(`${fresh.length}건 · ${won(sum(fresh))} ${background?"동기화":"자동 기록"}${skipped?" · 기존 "+skipped+"건 제외":""}${incoming[0].allocated?" · 원천징수 합계는 세전 금액 비율로 배분했어요.":""}`);
+    if(incoming[0].royaltyMonth){
+      const notes=incoming.filter(r=>r.royaltyNote);
+      const first=incoming[0];
+      $("#importNotice").insertAdjacentHTML("beforeend",`<div style="width:100%">${esc(first.s)} · 판매월 ${first.royaltyMonth} → 입금월 ${first.m} · 작품별 월 합계 반올림
+       ${notes.length?`<details><summary>판매처 합계와 파일 소계 차이 ${notes.length}곳</summary>${notes.map(r=>`<p>${esc(r.t)} · 판매월 ${r.royaltyMonth}<br>${esc(r.royaltyNote)}</p>`).join("")}</details>`:""}</div>`);
+    }
     return "";
   }
   function showStatement(parts,f,handle){
@@ -1577,7 +1711,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       const parts=unpack(workbookFor(f,buf),f);
       if(!parts)throw Error("양식이 바뀌었어요.");
       for(const p of parts)if(w.months[p.name])Object.assign(p,w.months[p.name]);
-      const issue=saveAuto(flatten(parts,f,w.defaults),w,true);
+      if(!!parts[0].royalty!==!!w.royalty)throw Error("양식이 바뀌었어요.");
+      const issue=saveAuto(w.royalty?royaltyRows(parts,f,w.defaults):flatten(parts,f,w.defaults),w,true);
       if(issue)throw Error(issue);
       w.stamp=stamp;
     }catch(e){
@@ -1615,7 +1750,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         if(parts.some(p=>p.summary)&&parts.some(p=>!p.summary)){
           body.innerHTML="<p class=hint>다른 양식이 섞여 있어요. 양식별로 나눠서 가져와 주세요.</p>";return;
         }
-        showStatement(parts,f,handle);
+        if(parts[0].royalty)showRoyalties(parts,f,handle);
+        else showStatement(parts,f,handle);
         return;
       }
       if(handle)alert("이 양식은 파일 연결을 지원하지 않아요. 아래에서 열을 확인하고 가져와 주세요.");
