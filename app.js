@@ -1,0 +1,1557 @@
+(() => {
+  // work/node_modules/lucide/dist/esm/defaultAttributes.mjs
+  var defaultAttributes = {
+    xmlns: "http://www.w3.org/2000/svg",
+    width: 24,
+    height: 24,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": 2,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round"
+  };
+
+  // work/node_modules/lucide/dist/esm/createElement.mjs
+  var createSVGElement = ([tag, attrs, children]) => {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((name) => {
+      element.setAttribute(name, String(attrs[name]));
+    });
+    if (children?.length) {
+      children.forEach((child) => {
+        const childElement = createSVGElement(child);
+        element.appendChild(childElement);
+      });
+    }
+    return element;
+  };
+  var createElement = (iconNode, customAttrs = {}) => {
+    const tag = "svg";
+    const attrs = {
+      ...defaultAttributes,
+      ...customAttrs
+    };
+    return createSVGElement([tag, attrs, iconNode]);
+  };
+
+  // work/node_modules/lucide/dist/esm/shared/src/utils/mergeClasses.mjs
+  var mergeClasses = (...classes) => {
+    const tokens = /* @__PURE__ */ new Set();
+    for (const cls of classes) {
+      if (typeof cls !== "string") continue;
+      for (const token of cls.split(/\s+/)) {
+        if (token) tokens.add(token);
+      }
+    }
+    return [...tokens].join(" ");
+  };
+
+  // work/node_modules/lucide/dist/esm/shared/src/utils/hasA11yProp.mjs
+  var hasA11yProp = (props) => {
+    if (props == null || typeof props !== "object") {
+      return false;
+    }
+    for (const prop in props) {
+      if (Object.prototype.hasOwnProperty.call(props, prop) && (prop.startsWith("aria-") || prop === "role" || prop === "title") && props[prop] != null) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // work/node_modules/lucide/dist/esm/shared/src/utils/toCamelCase.mjs
+  var toCamelCase = (string) => {
+    let out = "";
+    let upperNext = false;
+    for (const ch of string) {
+      if (ch === "-" || ch === "_" || ch <= " ") {
+        upperNext = out.length > 0;
+        continue;
+      }
+      if (out.length === 0) {
+        out += ch.toLowerCase();
+      } else {
+        out += upperNext ? ch.toUpperCase() : ch;
+      }
+      upperNext = false;
+    }
+    return out;
+  };
+
+  // work/node_modules/lucide/dist/esm/shared/src/utils/toPascalCase.mjs
+  var toPascalCase = (string) => {
+    const camelCase = toCamelCase(string);
+    return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
+  };
+
+  // work/node_modules/lucide/dist/esm/replaceElement.mjs
+  var getAttrs = (element) => Array.from(element.attributes).reduce((attrs, attr) => {
+    attrs[attr.name] = attr.value;
+    return attrs;
+  }, {});
+  var getClassNames = (attrs) => {
+    if (typeof attrs === "string") return attrs.split(" ").filter(Boolean);
+    if (!attrs || !attrs.class) return [];
+    if (attrs.class && typeof attrs.class === "string") {
+      return attrs.class.split(" ").filter(Boolean);
+    }
+    if (attrs.class && Array.isArray(attrs.class)) {
+      return attrs.class.filter(Boolean);
+    }
+    return [];
+  };
+  var replaceElement = (element, { nameAttr, icons: icons2, attrs }) => {
+    const iconName = element.getAttribute(nameAttr);
+    if (iconName == null) return;
+    const ComponentName = toPascalCase(iconName);
+    const iconNode = icons2[ComponentName];
+    if (!iconNode) {
+      return console.warn(
+        `${element.outerHTML} icon name was not found in the provided icons object.`
+      );
+    }
+    const elementAttrs = getAttrs(element);
+    const ariaProps = hasA11yProp(elementAttrs) || hasA11yProp(attrs) ? {} : { "aria-hidden": "true" };
+    const iconAttrs = {
+      ...defaultAttributes,
+      "data-lucide": iconName,
+      ...ariaProps,
+      ...attrs,
+      ...elementAttrs
+    };
+    const elementClassNames = getClassNames(elementAttrs);
+    const className = getClassNames(attrs);
+    const classNames = mergeClasses(
+      "lucide",
+      `lucide-${iconName}`,
+      ...elementClassNames,
+      ...className
+    );
+    if (classNames) {
+      Object.assign(iconAttrs, {
+        class: classNames
+      });
+    }
+    const svgElement = createElement(iconNode, iconAttrs);
+    return element.parentNode?.replaceChild(svgElement, element);
+  };
+
+  // work/node_modules/lucide/dist/esm/icons/book-open-check.mjs
+  var BookOpenCheck = [
+    ["path", { d: "M12 5v16" }],
+    ["path", { d: "m16 12 2 2 4-4" }],
+    [
+      "path",
+      {
+        d: "M22 6V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2h4.001A2 2 0 0 0 22 17v-1.344"
+      }
+    ]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/calculator.mjs
+  var Calculator = [
+    ["rect", { width: "16", height: "20", x: "4", y: "2", rx: "2" }],
+    ["line", { x1: "8", x2: "16", y1: "6", y2: "6" }],
+    ["line", { x1: "16", x2: "16", y1: "14", y2: "18" }],
+    ["path", { d: "M16 10h.01" }],
+    ["path", { d: "M12 10h.01" }],
+    ["path", { d: "M8 10h.01" }],
+    ["path", { d: "M12 14h.01" }],
+    ["path", { d: "M8 14h.01" }],
+    ["path", { d: "M12 18h.01" }],
+    ["path", { d: "M8 18h.01" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/camera.mjs
+  var Camera = [
+    [
+      "path",
+      {
+        d: "M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"
+      }
+    ],
+    ["circle", { cx: "12", cy: "13", r: "3" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/chevron-right.mjs
+  var ChevronRight = [["path", { d: "m9 18 6-6-6-6" }]];
+
+  // work/node_modules/lucide/dist/esm/icons/download.mjs
+  var Download = [
+    ["path", { d: "M12 15V3" }],
+    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
+    ["path", { d: "m7 10 5 5 5-5" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/file-spreadsheet.mjs
+  var FileSpreadsheet = [
+    [
+      "path",
+      {
+        d: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+      }
+    ],
+    ["path", { d: "M14 2v5a1 1 0 0 0 1 1h5" }],
+    ["path", { d: "M8 13h2" }],
+    ["path", { d: "M14 13h2" }],
+    ["path", { d: "M8 17h2" }],
+    ["path", { d: "M14 17h2" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/layout-dashboard.mjs
+  var LayoutDashboard = [
+    ["rect", { width: "7", height: "9", x: "3", y: "3", rx: "1" }],
+    ["rect", { width: "7", height: "5", x: "14", y: "3", rx: "1" }],
+    ["rect", { width: "7", height: "9", x: "14", y: "12", rx: "1" }],
+    ["rect", { width: "7", height: "5", x: "3", y: "16", rx: "1" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/plus.mjs
+  var Plus = [
+    ["path", { d: "M5 12h14" }],
+    ["path", { d: "M12 5v14" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/receipt-text.mjs
+  var ReceiptText = [
+    ["path", { d: "M13 16H8" }],
+    ["path", { d: "M14 8H8" }],
+    ["path", { d: "M16 12H8" }],
+    [
+      "path",
+      {
+        d: "M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+      }
+    ]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/trash.mjs
+  var Trash = [
+    ["path", { d: "M10 11v6" }],
+    ["path", { d: "M14 11v6" }],
+    ["path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }],
+    ["path", { d: "M3 6h18" }],
+    ["path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/upload.mjs
+  var Upload = [
+    ["path", { d: "M12 3v12" }],
+    ["path", { d: "m17 8-5-5-5 5" }],
+    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/icons/x.mjs
+  var X = [
+    ["path", { d: "M18 6 6 18" }],
+    ["path", { d: "m6 6 12 12" }]
+  ];
+
+  // work/node_modules/lucide/dist/esm/lucide.mjs
+  var createIcons = ({
+    icons: icons2 = {},
+    nameAttr = "data-lucide",
+    attrs = {},
+    root = document,
+    inTemplates
+  } = {}) => {
+    if (!Object.values(icons2).length) {
+      throw new Error(
+        "Please provide an icons object.\nIf you want to use all the icons you can import it like:\n `import { createIcons, icons } from 'lucide';\nlucide.createIcons({icons});`"
+      );
+    }
+    if (typeof root === "undefined") {
+      throw new Error("`createIcons()` only works in a browser environment.");
+    }
+    const elementsToReplace = Array.from(root.querySelectorAll(`[${nameAttr}]`));
+    elementsToReplace.forEach((element) => replaceElement(element, { nameAttr, icons: icons2, attrs }));
+    if (inTemplates) {
+      const templates = Array.from(root.querySelectorAll("template"));
+      templates.forEach(
+        (template) => createIcons({
+          icons: icons2,
+          nameAttr,
+          attrs,
+          root: template.content,
+          inTemplates
+        })
+      );
+    }
+    if (nameAttr === "data-lucide") {
+      const deprecatedElements = root.querySelectorAll("[icon-name]");
+      if (deprecatedElements.length > 0) {
+        console.warn(
+          "[Lucide] Some icons were found with the now deprecated icon-name attribute. These will still be replaced for backwards compatibility, but will no longer be supported in v1.0 and you should switch to data-lucide"
+        );
+        Array.from(deprecatedElements).forEach(
+          (element) => replaceElement(element, { nameAttr: "icon-name", icons: icons2, attrs })
+        );
+      }
+    }
+  };
+
+  // work/main.js
+  var icons = () => createIcons({ icons: { LayoutDashboard, ReceiptText, Calculator, Camera, BookOpenCheck, Upload, Download, ChevronRight, X, Trash2: Trash, Plus, FileSpreadsheet } });
+  var $ = (s) => document.querySelector(s);
+  var main = $("main");
+  var dlg = $("dialog");
+  var key = "chocomoney.note.v1";
+  var data = JSON.parse(localStorage.getItem(key) || "[]");
+  var demo = !data.length;
+  var tab = 0;
+  var month = "";
+  var find = "";
+  var esc = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;").replaceAll(">", "&gt;");
+  var won = (n) => n.toLocaleString("ko-KR") + "원";
+  var sum = (a) => a.reduce((s, r) => s + r.n, 0);
+  var pad = (n) => String(n).padStart(2, "0");
+  var now = /* @__PURE__ */ new Date();
+  var offset = (m, i) => {
+    let [y, a] = m.split("-").map(Number), d = new Date(y, a - 1 + i, 1);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1);
+  };
+  var current = now.getFullYear() + "-" + pad(now.getMonth() + 1);
+  var titles = ["달빛을 걷는 시간", "여름의 끝에서", "마지막 도서관", "오늘도 고양이와"];
+  var sources = ["리디", "카카오페이지", "네이버 시리즈", "교보문고"];
+  var sample = [135, 177, 154, 216, 193, 254].flatMap((a, i) => [102, 76, 48, 28].map((b, j) => ({ m: offset(current, i - 5), t: titles[j], platform:sources[j],s:["달빛출판사","구름스튜디오","달빛출판사","구름스튜디오"][j], n: Math.round(a * b / 254 * 100) * 100, f: "예시 정산서.xlsx" })));
+  var art = `<div class="art sparrow" role="img" aria-label="티끌모아 태산, 산타 모자를 쓰고 동전을 모으는 초코참새">
+<img src="santa.png" alt="">
+<svg class="gather" viewBox="0 0 1254 1254" aria-hidden="true">
+<defs>
+<image id="winterBird" href="santa.png" width="1254" height="1254"/>
+<clipPath id="bodyCut"><path d="M0 275H490L590 195V0H1254V1254H0V806H392L400 787L422 760L458 655L515 580L465 521L396 550H0Z"/></clipPath>
+<clipPath id="tipCut"><path d="M155 713L153 630L352 515L392 561Q493 566 488 683L469 727L424 758L401 789L376 808L324 800L309 777L266 774L255 736L204 752L175 744Z"/></clipPath>
+<clipPath id="goldCut"><path d="M215 1095Q257 1058 330 1062Q398 1060 432 1094V1190H215Z"/></clipPath>
+<clipPath id="shineCut"><path d="M28 544H152V710L68 732H28Z"/></clipPath>
+<linearGradient id="feathers"><stop stop-color="#a75e3a"/><stop offset="1" stop-color="#d69363"/></linearGradient>
+</defs>
+<path fill="url(#feathers)" d="M486 508Q377 596 401 812L530 804L519 567Z"/><path fill="none" stroke="#50230d" stroke-width="14" d="M464 542Q377 596 401 812"/>
+<use href="#winterBird" clip-path="url(#bodyCut)"/>
+<ellipse cx="160" cy="841" rx="85" ry="26" fill="#ffdf82"/>
+<g class="gold"><g transform="translate(-324 -1124)" clip-path="url(#goldCut)"><use href="#winterBird"/></g></g>
+<g class="reach"><use href="#winterBird" clip-path="url(#tipCut)"/></g>
+<g class="twinkle"><use href="#winterBird" clip-path="url(#shineCut)"/></g>
+<defs><path id="glint" d="M0 -46 Q6 -7 36 0 Q6 6 0 46 Q-6 6 -36 0 Q-6 -7 0 -46Z" fill="#fff7c2" stroke="#efa32d" stroke-width="8" stroke-linejoin="round"/></defs>
+<g transform="translate(270 814)"><use class="glimmer" href="#glint"/></g>
+<g transform="translate(490 1103) scale(1.15)"><use class="glimmer second" href="#glint"/></g>
+<g transform="translate(70 1120) scale(.9)"><use class="glimmer third" href="#glint"/></g>
+</svg></div>
+`;
+  var colors = ["var(--slice1)", "var(--slice2)", "var(--slice3)", "var(--slice4)", "var(--slice5)", "var(--slice6)"];
+  var realImages = /* @__PURE__ */ new Map();
+  var demoImages = /* @__PURE__ */ new Map();
+  var images = () => demo ? demoImages : realImages;
+  var imageDB;
+  var ready = new Promise((resolve) => {
+    try {
+      const request = indexedDB.open("chocomoney.note.covers", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("images");
+      request.onerror = () => resolve(false);
+      request.onsuccess = () => {
+        imageDB = request.result;
+        const tx = imageDB.transaction("images");
+        const cursor = tx.objectStore("images").openCursor();
+        cursor.onsuccess = () => {
+          const c = cursor.result;
+          if (c) {
+            realImages.set(c.key, URL.createObjectURL(c.value));
+            c.continue();
+          }
+        };
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+      };
+    } catch {
+      resolve(false);
+    }
+  });
+  function coverButton(name, i) {
+    const url2 = images().get(name), label = url2 ? "표지 보기" : "표지 등록";
+    return `<button class="jacket" data-name="${esc(name)}" aria-label="${esc(name)} ${label}" onclick="openCover(this.dataset.name)">${url2 ? `<img class=book alt="" src="${url2}">` : cover(i)}<span>${label}</span></button>`;
+  }
+  function refreshImages() {
+    document.querySelectorAll("button.jacket").forEach((el, i) => el.outerHTML = coverButton(el.dataset.name, i));
+  }
+  ready.then(refreshImages);
+  var viewer = document.createElement("dialog");
+  viewer.className = "coverDialog";
+  document.body.append(viewer);
+  window.openCover = async (name) => {
+    const store = images(), practice = demo;
+    const available = await ready;
+    if (viewer.open) return;
+    let pending = null, preview = "", busy = false, seq = 0;
+    const original = store.get(name);
+    viewer.innerHTML = `<div class=row><h2>작품 표지</h2><button class=plain aria-label="닫기" id=closeCover>닫기</button></div>
+ <div id=picture></div><h2 style="overflow-wrap:anywhere">${esc(name)}</h2>
+ <p class=muted>${practice ? "예시 표지는 새로고침하면 초기화돼요." : "분야와 제목이 같은 작품에 함께 표시돼요. 이 브라우저에만 저장되며 엑셀에는 포함되지 않아요."}</p>
+ <input hidden type=file id=pickCover accept="image/jpeg,image/png,image/webp">
+ <p id=coverStatus role=status></p>
+ <div class="flex wrap"><button id=selectCover>${original ? "표지 변경" : "이미지 선택"}</button>${original ? '<button id=deleteCover class="plain danger">표지 삭제</button>' : ""}<button id=saveCover class="primary right" disabled>저장</button></div>`;
+    const pic = $("#picture"), status = $("#coverStatus"), input = $("#pickCover"), save = $("#saveCover");
+    const show = (url2) => pic.innerHTML = url2 ? `<img src="${url2}" alt="${esc(name)} 표지">` : '<button id="emptyCover">＋ 표지 이미지 선택<br><small>JPG \xB7 PNG \xB7 WebP</small></button>';
+    show(original);
+    $("#selectCover").onclick = () => input.click();
+    if ($("#emptyCover")) $("#emptyCover").onclick = () => input.click();
+    $("#closeCover").onclick = () => viewer.close();
+    viewer.oncancel = (e) => {
+      if (busy) e.preventDefault();
+    };
+    viewer.onclose = () => {
+      seq++;
+      if (preview) URL.revokeObjectURL(preview);
+      viewer.innerHTML = "";
+    };
+    input.onchange = async () => {
+      const f = input.files[0];
+      if (!f) return;
+      const ticket = ++seq;
+      input.value = "";
+      save.disabled = true;
+      pending = null;
+      status.textContent = "이미지 확인 중…";
+      try {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(f.type) || f.size > 25 * 1024 * 1024) throw Error();
+        const bitmap = await createImageBitmap(f);
+        const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/webp", 0.93));
+        if (ticket !== seq) return;
+        if (!blob) throw Error();
+        pending = blob;
+        if (preview) URL.revokeObjectURL(preview);
+        preview = URL.createObjectURL(blob);
+        show(preview);
+        status.textContent = "미리보기를 확인하고 저장하세요.";
+        save.disabled = false;
+      } catch {
+        if (ticket === seq) status.textContent = "이미지를 읽을 수 없어요. 25MB 이하의 JPG, PNG, WebP 파일을 선택하세요.";
+      }
+    };
+    async function update(blob) {
+      if (busy) return;
+      busy = true;
+      seq++;
+      viewer.querySelectorAll("button").forEach((b) => b.disabled = true);
+      try {
+        if (!practice) {
+          if (!available) throw Error();
+          await new Promise((resolve, reject) => {
+            const tx = imageDB.transaction("images", "readwrite"), table2 = tx.objectStore("images");
+            tx.oncomplete = resolve;
+            tx.onabort = reject;
+            if (blob) table2.put(blob, name);
+            else table2.delete(name);
+          });
+        }
+        if (original) URL.revokeObjectURL(original);
+        if (blob) store.set(name, URL.createObjectURL(blob));
+        else store.delete(name);
+        viewer.close();
+        refreshImages();
+      } catch {
+        busy = false;
+        viewer.querySelectorAll("button").forEach((b) => b.disabled = false);
+        save.disabled = !pending;
+        status.textContent = "저장하지 못했어요. 브라우저 저장 권한과 공간을 확인해 주세요.";
+      }
+    }
+    save.onclick = () => {
+      if (pending) update(pending);
+    };
+    if (original) $("#deleteCover").onclick = () => {
+      if (confirm("이 작품의 표지를 삭제할까요? 정산 내역은 유지돼요.")) update(null);
+    };
+    viewer.showModal();
+  };
+  function cover(i) {
+    return `<svg class=book viewBox="0 0 34 45" style="background:${["var(--cover1)", "var(--cover2)", "var(--cover3)", "var(--cover4)"][i % 4]}"><circle cx="${i % 2 ? 11 : 23}" cy="14" r="6" fill="#ffe5ad"/><path d="M0 33Q14 ${i % 2 ? 12 : 23} 34 30V45H0" fill="#ffffff59"/><path d="M0 39Q18 37 34 24V45H0" fill="#132f42a6"/><path stroke="#fff9" d="M6 5H28M12 40H24"/></svg>`;
+  }
+  function group(a, k) {
+    let map = /* @__PURE__ */ new Map();
+    for (let r of a) map.set(r[k], (map.get(r[k]) || 0) + r.n);
+    return [...map].sort((a2, b) => b[1] - a2[1]);
+  }
+  var rows = () => demo ? sample : data;
+  var opts = (list, val) => list.map((x) => `<option ${x === val ? "selected" : ""}>${esc(x)}</option>`).join("");
+  var labels = { out: "다음 달로 이월", paid: "이월금 수령", mg: "MG 수령", md: "MG 차감", adv: "선인세 수령", ad: "선인세 차감" };
+  var keys = Object.keys(labels);
+  var delta = (r) => (r.paid || 0) + (r.mg || 0) + (r.adv || 0) - (r.out || 0) - (r.md || 0) - (r.ad || 0);
+  var extra = (r) => keys.map((k) => `<label>${labels[k]}<input min=0 type=number inputmode=numeric placeholder="0" name="${k}" value="${r[k] || ""}"></label>`).join("");
+  var readExtra = (el) => Object.fromEntries(keys.map((k) => [k, Number(el.querySelector("[name=" + k + "]").value)]));
+  var tags = (r) => keys.filter((k) => r[k]).map((k) => labels[k] + " " + won(r[k])).join(" \xB7 ");
+  var checked = (r) => keys.every((k) => Number.isSafeInteger(r[k]) && r[k] >= 0) && Number.isSafeInteger(r.n);
+  function ledger(a) {
+    let accounts = /* @__PURE__ */ new Map();
+    for (let r of a) {
+      let k = JSON.stringify([workName(r), r.s]);
+      if (!accounts.has(k)) accounts.set(k, { t: workName(r), s: r.s, c: 0, m: 0, b: 0, active: false });
+      let v = accounts.get(k);
+      v.c += (r.out || 0) - (r.paid || 0);
+      v.m += (r.mg || 0) - (r.md || 0);
+      v.b += (r.adv || 0) - (r.ad || 0);
+      if (r.mg || r.md || r.adv || r.ad) v.active = true;
+    }
+    let arr = [...accounts.values()].filter((v) => v.active);
+    return `<section style="margin-top:20px"><div class="row wrap"><h2>MG \xB7 선인세 잔액</h2><small>${month} 말까지 누적</small></div>${arr.map((v) => `<div class="item row wrap"><b>${esc(v.t)} <small>${esc(v.s)}</small></b><div class="flex wrap">${["MG", "선인세"].map((l, i) => {
+      let n = [v.m, v.b][i];
+      return `<span class="pill ${n < 0 ? "danger" : ""}">${l} ${won(n)}</span>`;
+    }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">분야, 작품명과 정산처가 같은 기록을 합산해요. ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : "직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
+  }
+  function records(a) {
+    return a.map((r, i) => `<div class="item row wrap">${coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}</small><br><b>${esc(r.t)}</b><div class=muted>${esc(r.f)}</div></div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
+  }
+  // Tesseract TSV level 4 is a line, level 5 is a word with a confidence score.
+  function readPhoto(text,tsv){
+    const compact=s=>s.replace(/\s/g,"");
+    const lines=[];let currentLine;
+    for(const row of (tsv||"").split("\n")){
+      const c=row.split("\t"),x=+c[6],y=+c[7],w=+c[8],h=+c[9];
+      if(c[0]==="4"){currentLine={x,y,w,h,words:[]};lines.push(currentLine)}
+      if(c[0]==="5"&&currentLine&&c[11]?.trim())currentLine.words.push({x,w,h,score:+c[10],s:c[11].trim()});
+    }
+    const raw=text.split("\n").map(s=>s.trim()).filter(Boolean);
+    const matched=lines.filter(l=>l.words.length);
+    const rows=raw.map((s,i)=>{
+      const row=matched[i];
+      return row&&compact(row.words.map(a=>a.s).join(""))===compact(s)?{...row,s}:{words:[],s};
+    });
+    const low=(words,n=90)=>!words.length||words.some(a=>!(a.score>=n));
+    let result=[],source,date,platform,title,header,skipped=0;
+    for(const row of rows){
+      const {s,words}=row,c=compact(s);
+      if(/^(총합계|총계|합계|소계|합산|총정산액|차감|이월|선인세|MG|세금|원천|공제|부가세|계좌|사업자|전화|연락처|페이지)/i.test(c))continue;
+      if(/^(실제|실)?입금(일|월|날짜)|^(정산|지급)(월|일)/.test(c)){
+        const day=c.match(/20\d\d[.년\/-]?\d{1,2}/)?.[0],paid=c.includes("입금");
+        if(day&&parseMonth(day)&&(!date||paid))date={v:parseMonth(day),warn:!paid||low(words),row};
+        continue;
+      }
+      if(/작품명|도서명|제목/.test(c)&&/정산액|금액|지급액|수령액|인세|발생액/.test(c)){
+        let chars=words.flatMap(w=>Array(w.s.length).fill(w));
+        header=Array.from(c.matchAll(/작품명|도서명|제목|플랫폼명?|서비스명|실지급액|실수령액|정산금액|정산액|지급액|발생액|금액|인세|세전지급액|세금|원천징수액?|배분율|매출액/g),m=>({label:m[0],x:chars[m.index]?.x})).filter(col=>Number.isFinite(col.x));
+        continue;
+      }
+      if(/^(출판사|정산처|에이전시)/.test(c)){
+        const v=c.replace(/^(출판사|정산처|에이전시)명?[:：]?/,"");
+        if(v)source={v,warn:low(words),row};continue;
+      }
+      if(/^플랫폼/.test(c)){platform={v:c.replace(/^플랫폼명?[:：]?/,""),warn:low(words),row};continue}
+      if(/^(작품명|도서명|제목)/.test(c)){title={v:s.replace(/^[^:：]*[:：]\s*/,"")===s?c.replace(/^(작품명|도서명|제목)/,""):s.split(/[:：]/).slice(1).join(":").trim(),warn:low(words),row};continue}
+      if(/^(입금액|등록일|발행일|작성일|정산기간|20\d\d[년./-])/.test(c))continue;
+      let t,p=platform,amount,ambiguous=false;
+      if(header?.length>=2&&words.length){
+        const cols=header.map(col=>({...col,words:[]}));
+        for(const word of words){
+          const col=cols.filter(k=>word.x>=k.x-row.h*.65).pop()||cols[0];
+          col.words.push(word);
+        }
+        const value=(col,limit=90)=>{
+          if(!col)return;
+          let a=col.words,joined=a.map((w,j)=>((j&&w.x-a[j-1].x-a[j-1].w>row.h*.22)?" ":"")+w.s).join("");
+          return {v:joined,warn:low(a,limit),row};
+        };
+        t=value(cols.find(k=>/작품명|도서명|제목/.test(k.label)));
+        p=value(cols.find(k=>/플랫폼|서비스명/.test(k.label)))||p;
+        const cash=cols.filter(k=>/^(실지급액|실수령액|정산금액|정산액|지급액|금액|발생액|인세)$/.test(k.label));
+        amount=value(cash.find(k=>k.label.startsWith("실"))||cash.at(-1),92);
+        ambiguous=cash.length!==1;
+        if(!amount?.v&&!/\d/.test(c))continue;
+      }
+      if(!amount?.v){
+        const match=s.match(/[(（]?[-+]?\d[\d,]*(?:\s*,\s*\d+)*\s*원?[)）]?\s*$/);
+        if(!match){if(/\d/.test(c))skipped++;continue}
+        const prefix=s.slice(0,match.index).replace(/[₩:：\s]+$/,"").trim();
+        const label=/^(정산액|정산금액|지급액|실지급액|실수령액|발생액|인세|금액)$/.test(compact(prefix));
+        const parts=prefix.split(/\s{3,}/);
+        const count=compact(match[0]).length;
+        let j=words.length,n=0;while(j&&n<count)n+=words[--j].s.length;
+        t=label||!prefix?title:{v:parts[0],warn:low(words.slice(0,j))||parts.length>1,row};
+        if(parts.length===2&&!/\d/.test(parts[1]))p={v:parts[1],warn:true,row};
+        ambiguous=!!header||/\d,\d{3}/.test(prefix)||parts.length>1;
+        amount={v:match[0],warn:low(words.slice(j),92),row};
+      }
+      const money=moneyText(amount.v.replace(/（/g,"(").replace(/）/g,")"));
+      const format=/^[-+]?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(money);
+      amount.warn ||= ambiguous||!format||/\d\s+\d/.test(amount.v);
+      amount.v=format?money.replaceAll(",",""):amount.v;
+      if(p?.v)p={...p,v:platformName(p.v)};if(!t?.v)t={v:"",warn:true,row};
+      result.push({t,p,amount,row});title=null;
+    }
+    return {source,date,result,skipped};
+  }
+  function photoStrip(row,canvas){
+    if(!row?.w)return null;
+    const strip=document.createElement("canvas"),top=Math.max(0,row.y-row.h*.3);
+    const left=Math.max(0,row.x-10),w=Math.min(canvas.width-left,row.w+20),h=Math.min(canvas.height-top,row.h*1.6);
+    strip.width=w;strip.height=h;strip.className="photoStrip";
+    strip.setAttribute('aria-label','정산서 원본의 해당 줄');
+    strip.getContext("2d").drawImage(canvas,left,top,w,h,0,0,w,h);
+    return strip;
+  }
+  function fillPhoto(input,field){
+    if(!field||input.dataset.changed)return;
+    input.value=field.v;
+    if(field.warn){
+      input.classList.add("uncertain");
+      const badge=document.createElement("small");
+      badge.className="photoBadge";badge.textContent="확인 필요";
+      input.before(badge);
+    }
+  }
+  function showPhoto(el,canvas,text,tsv){
+    const {date,source,result,skipped}=readPhoto(text,tsv);
+    const untouched=$(".entry")&&![...$("#lines").querySelectorAll("input")].some(x=>x.value||x.dataset.changed);
+    el.innerHTML=`<b>${!untouched?"직접 입력한 내역을 유지했어요.":result.length?Math.min(result.length,100)+"건을 읽었어요.":"금액을 찾지 못했어요. 사진을 보고 직접 입력해 주세요."}</b>
+    ${skipped||result.length>100?"<p>일부 줄은 자동 입력하지 못했어요. 빠진 작품은 아래에서 추가하세요.</p>":""}
+    <div id=photoStatus role=status></div><details><summary>인식한 글자 보기</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(text)}</pre></details>`;
+    for(const [input,field] of [[$("#fm"),date],[$("#fs"),source]]){
+      if(input.dataset.changed)continue;
+      fillPhoto(input,field||{v:"",warn:true});
+      const strip=photoStrip(field?.row,canvas);
+      if(strip)input.after(strip);
+    }
+    if(untouched&&result.length){
+      $("#lines").replaceChildren();
+      for(const item of result.slice(0,100)){
+        const entry=line(true);
+        const strip=photoStrip(item.row,canvas);
+        if(strip)entry.prepend(strip);
+        [item.t,item.amount,item.p].forEach((f,j)=>fillPhoto(entry.querySelectorAll(".photoValue")[j],f));
+      }
+    }
+    if(untouched&&result.length){
+      $("#preview").insertAdjacentHTML("beforebegin",'<label class="checkLine photoCheck"><input type=checkbox id=photoOK>사진과 대조해 입금월과 금액을 확인했어요.</label>');
+    }
+    review();
+  }
+  var scanID = 0;
+  async function scan(f, el) {
+    const id = ++scanID;
+    let worker;
+    try {
+      let base = new URL("./ocr",document.baseURI).href;
+      el.textContent = "사진을 읽고 있어요. 첫 실행에는 시간이 조금 걸려요.";
+      worker = await Tesseract.createWorker(["kor", "eng"], 1, { workerPath: base + "/worker.min.js", corePath: base, langPath: base, logger: (m2) => {
+        if (m2.status === "recognizing text") el.textContent = "글자 인식 중 " + Math.round(m2.progress * 100) + "%";
+      } });
+      if (id !== scanID || !el.isConnected) return;
+      const img = await createImageBitmap(f), scale = Math.min(2, 2200 / Math.max(img.width, img.height)), canvas = document.createElement("canvas");
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      let ctx = canvas.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      img.close();
+      await worker.setParameters({ tessedit_pageseg_mode: "6" });
+      const { data: { text,tsv } } = await worker.recognize(canvas,{}, {text:true,tsv:true});
+      if(id!==scanID||!el.isConnected)return;
+      showPhoto(el,canvas,text,tsv);
+    } catch (e) {
+      console.warn(e);
+      el.textContent = "사진을 읽지 못했어요. 원본을 보면서 아래에 직접 입력해 주세요.";
+    } finally {
+      if (worker) worker.terminate();
+    }
+  }
+  Object.assign(sample.at(-7), { mg: 2e5 });
+  Object.assign(sample.at(-3), { md: 5e4 });
+  Object.assign(sample.at(-6), { adv: 15e4 });
+  Object.assign(sample.at(-2), { ad: 7e4 });
+  var ruleKey = "chocomoney.note.minimum.v1";
+  var realRules = new Map(JSON.parse(localStorage.getItem(ruleKey) || "[]"));
+  var practiceRules = /* @__PURE__ */ new Map([["봄날출판사", 5e4]]);
+  var rules = () => demo ? practiceRules : realRules;
+  sample.push({ s: "봄날출판사", t: "숲의 편지", n: 18e3, m: offset(current, -1), f: "이월 예시.xlsx" }, { s: "봄날출판사", t: "파란 우체통", n: 12e3, m: current, f: "이월 예시.xlsx" });
+  function configure() {
+    const names = [.../* @__PURE__ */ new Set([...rows().map((r) => r.s), ...rules().keys()])].sort();
+    dlg.innerHTML = title("출판사별 최소 입금액") + `<p class=hint>${demo ? "예시 설정은 새로고침하면 초기화돼요. " : ""}같은 정산처의 모든 작품을 월별로 합산해요. 한 번 이월된 금액은 입금 확인 후에 수입으로 반영해요. 빈칸이나 0은 자동 이월을 끕니다.</p><form id=limits><div class=fields>${names.map((s) => `<label>${esc(s)} (원)<input type=number min=0 max=9007199254740991 inputmode=numeric placeholder="예) 50000" value="${rules().get(s) || ""}"></label>`).join("")}</div><p class=muted>저장하면 과거 내역부터 다시 계산해요. 이월이나 이월금 수령을 직접 입력한 달은 해당 출판사의 수동 기록을 우선해요. MG\xB7선인세 신규 수령액은 기준에서 제외해요.</p><button style="margin-top:18px" class="right primary">기준 저장</button></form>`;
+    $("#limits").onsubmit = (e) => {
+      e.preventDefault();
+      const next = new Map(names.map((s, i) => [s, Number(e.target.elements[i].value)]).filter((x) => x[1] > 0));
+      if (demo) practiceRules = next;
+      else {
+        try {
+          localStorage.setItem(ruleKey, JSON.stringify([...next]));
+          realRules = next;
+        } catch {
+          return alert("설정 저장에 실패했어요.");
+        }
+      }
+      dlg.close();
+      render();
+    };
+    dlg.showModal();
+    icons();
+  }
+  window.configure = configure;
+  function forecast(all, through) {
+    const projected = [], states = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map(), verified = /* @__PURE__ */ new Set();
+    for (let r of all) {
+      if (through && r.m > through) continue;
+      let id = JSON.stringify([r.m, r.s]);
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(r);
+    }
+    for (let list of [...groups.values()].sort((a, b) => a[0].m.localeCompare(b[0].m))) {
+      const { m, s } = list[0], limit = rules().get(s) || 0;
+      let state = states.get(s) || { held: /* @__PURE__ */ new Map() };
+      const held = state.held, prior = [...held.values()].reduce((a, b) => a + b, 0);
+      const manual = list.some((r) => r.paid || r.out);
+      const advance = (r) => (r.mg || 0) + (r.adv || 0);
+      let earned = 0, eligible = 0;
+      for (let r of list) {
+        const amount = r.n - advance(r) + (r.out || 0) - (r.paid || 0);
+        earned += amount;
+        if (manual || !limit) {
+          projected.push(r);
+          eligible += r.n - advance(r);
+          held.set(workName(r), (held.get(workName(r)) || 0) + (r.out || 0));
+        } else {
+          projected.push({ ...r, n: advance(r) });
+          held.set(workName(r), (held.get(workName(r)) || 0) + amount);
+        }
+      }
+      if (manual) {
+        for (let r of list) {
+          let rest = r.paid || 0;
+          if (!rest) continue;
+          for (let t of /* @__PURE__ */ new Set([workName(r), ...held.keys()])) {
+            let value = held.get(t) || 0, take = Math.min(rest, Math.max(value, 0));
+            held.set(t, value - take);
+            rest -= take;
+            if (!rest) break;
+          }
+          if (rest) held.set(workName(r), (held.get(workName(r)) || 0) - rest);
+        }
+      } else if (limit && prior === 0 && earned >= limit) {
+        for (let [t, n] of held) if (n) projected.push({ m, s, t: t.slice(t.indexOf(" \xB7 ") + 3), kind: t.split(" \xB7 ")[0], n });
+        eligible = prior + earned;
+        held.clear();
+      }
+      const payment = receipts().find((x) => x.s === s && x.cut === m);
+      if (payment && payment.signature === signature(held) && payment.amount === [...held.values()].reduce((a, b) => a + b, 0)) {
+        verified.add(payment);
+        if (!through || payment.date.slice(0, 7) <= through) {
+          for (let [t, n] of held) if (n) projected.push({ m: payment.date.slice(0, 7), s, t: t.slice(t.indexOf(" \xB7 ") + 3), kind: t.split(" \xB7 ")[0], n });
+        }
+        held.clear();
+      }
+      let balance = [...held.values()].reduce((a, b) => a + b, 0);
+      states.set(s, { m, s, limit, prior, earned, eligible, balance, held, manual });
+    }
+    return { projected, states, verified };
+  }
+  var paymentsKey = "chocomoney.note.receipts.v1";
+  var savedPayments = JSON.parse(localStorage.getItem(paymentsKey) || "[]");
+  var practicePayments = [];
+  var receipts = () => demo ? practicePayments : savedPayments;
+  function setReceipts(next) {
+    if (demo) practicePayments = next;
+    else {
+      try {
+        localStorage.setItem(paymentsKey, JSON.stringify(next));
+        savedPayments = next;
+      } catch {
+        alert("입금 상태를 저장하지 못했어요. 저장 공간을 확인해 주세요.");
+        return;
+      }
+    }
+    render();
+    document.querySelector("#carry")?.scrollIntoView({ block: "nearest" });
+  }
+  function signature(held) {
+    return JSON.stringify([...held].filter((x) => x[1]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  }
+  var shownBalances = [];
+  window.markReceipt = (i) => {
+    const v = shownBalances[i];
+    const form = document.getElementById("payment" + i);
+    if (!form.reportValidity() || !form.elements.checkedBank.checked) return;
+    const date = form.elements.date.value;
+    if (!date || date.slice(0, 7) < v.m || date > today()) return;
+    if (!demo && localStorage.getItem(paymentsKey) !== null && localStorage.getItem(paymentsKey) !== JSON.stringify(savedPayments)) {
+      alert("다른 화면에서 입금 기록이 바뀌었어요. 새로고침 후 다시 확인하세요.");
+      return;
+    }
+    const next = { s: v.s, cut: v.m, date, amount: v.balance, signature: signature(v.held) };
+    const others = receipts();
+    if (others.some((x) => x.s === v.s && x.cut >= v.m)) return;
+    if (rows().some((x) => x.s === v.s && x.m > v.m && x.paid > 0)) {
+      alert("이후 달에 이월금 수령 내역이 있어요. 중복을 막기 위해 해당 기록을 먼저 확인해 주세요.");
+      return;
+    }
+    month = date.slice(0, 7);
+    setReceipts([...others, next]);
+  };
+  window.undoReceipt = (i) => {
+    if (confirm("입금 확인을 취소하고 보관액을 다시 계산할까요?")) setReceipts(receipts().filter((_, j) => i !== j));
+  };
+  function today() {
+    const d = /* @__PURE__ */ new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function balances(states) {
+    let list = [...states.values()].filter((v) => v.limit || v.balance || v.manual);
+    shownBalances = list;
+    const checked2 = forecast(rows(), "").verified;
+    return `<section id=carry style="margin-top:20px"><div class="row wrap"><h2>이월된 출판사 보관액</h2><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div>
+ <p class=hint><b>입금 전 꼭 확인하세요.</b> 출판사마다 입금일이 달라요. 최소 입금액을 넘겨도 바로 입금되지 않을 수 있어요. 통장에서 입금자와 금액을 직접 확인한 뒤 체크하고 ‘확인’을 눌러 주세요.</p>
+ ${list.map((v, i) => {
+      let { s, m, limit, prior, earned, balance, manual } = v;
+      if (m !== month) {
+        prior = balance;
+        earned = 0;
+        manual = false;
+      }
+      const later = receipts().find((x) => x.s === s && x.cut >= m);
+      const full = limit && balance >= limit;
+      return `<div class=item><div class="row wrap"><b>${esc(s)}</b><span class=pill>${balance < 0 ? "이전 기록 확인" : balance > 0 ? "보관 중 " + won(balance) : "보관액 없음"}</span></div>
+ <div style="margin:9px 0;font-size:14px">전월 잔액 ${won(prior)} \xB7 이번 달 발생 ${won(earned)}</div>
+ ${limit ? `<div class=track><div style="width:${Math.min(100, Math.max(0, balance / limit * 100))}%"></div></div><small>최소 입금액 ${won(limit)} ${balance > 0 && !full ? " \xB7 " + won(limit - balance) + " 더 쌓이면 지급 대상" : full ? " \xB7 지급 기준 충족" : ""}</small>` : ""}${manual ? "<small> \xB7 직접 입력 우선</small>" : ""}
+ ${balance > 0 ? later ? `<p class=muted>${checked2.has(later) ? later.date + " 입금 내역에 포함" : "이후 확인 기록을 다시 확인하세요."}</p>` : `<form class=receipt id=payment${i} onsubmit="event.preventDefault();markReceipt(${i})">
+ <div class="flex wrap"><b>입금 미확인</b><label class=flex style="font-size:14px">입금일<input name=date type=date required min="${m}-01" max="${today()}" value="${today()}" style="width:auto;padding:7px"></label></div>
+ <div class="row wrap"><label class=flex><input style="width:20px;height:20px;accent-color:var(--primary)" name=checkedBank type=checkbox required onchange="this.form.querySelector('button').disabled=!this.checked">${won(balance)} 전액 입금 확인</label><button class=primary disabled>확인</button></div>
+ <small>확인한 금액은 입금일 기준으로 수입에 한 번만 반영돼요. 일부만 받았다면 ‘이월금 수령’에 직접 입력하세요.</small></form>` : ""}</div>`;
+    }).join("")}
+ ${receipts().map((r, i) => `<div class="item row wrap"><div><b>${esc(r.s)} \xB7 ${won(r.amount)}</b><br><small>${esc(r.cut)}분까지 \xB7 ${esc(r.date)}</small><br>${checked2.has(r) ? r.date.slice(0, 7) > month ? "<span class=pill>선택한 달에는 보관 중 \xB7 이후 입금 확인</span>" : "<span class=pill>입금 확인 완료</span>" : "<span class=danger>정산 내역이 바뀌어 반영을 보류했어요. 확인 취소 후 다시 확인하세요.</span>"}</div><button onclick="undoReceipt(${i})">확인 취소</button></div>`).join("")}
+ ${!list.length ? "<small>최소 입금액을 설정하면 기준 미만인 금액을 자동으로 이월해요.</small>" : ""}</section>`;
+  }
+  var kinds = ["미분류", "웹소설", "웹툰"];
+  var kindOf = (r) => kinds.includes(r.kind) ? r.kind : "미분류";
+  var workName = (r) => kindOf(r) + " \xB7 " + r.t;
+  sample.forEach(r=>{r.platform ||= "리디";r.platformAmount=r.n-delta(r)});
+  sample.forEach((r) => r.kind = [titles[1], titles[3], "파란 우체통"].includes(r.t) ? "웹툰" : "웹소설");
+  var methods = ["정산서 금액 사용", "매출에서 먼저 차감", "작가 몫에서 차감"];
+  function inspectFields(r) {
+    return `<details id=verify style="margin:15px 0" ${r.method ? "open" : ""}><summary>계약 조건으로 검산하기 (선택)</summary>
+<p class=muted>정산서에 배분율이 이미 반영됐다면 비워 두세요. 비교 결과는 저장 금액에 영향을 주지 않아요.</p>
+<div class=fields><label>계약상 정산 기준 매출 (원)<input type=number min=0 name=sales value="${esc(r.sales ?? "")}"></label><label>작가 배분율 (%)<input type=number min=0 max=100 step=any name=rate value="${esc(r.rate ?? "")}"></label><label>MG 차감 방식<select name=method>${opts(methods, r.method)}</select></label><label>차감 전 미회수 MG (원)<input type=number min=0 name=remaining placeholder="0" value="${esc(r.remaining ?? "")}"></label></div><div id=comparison class=hint></div></details>`;
+  }
+  function compare(f, amount) {
+    let { rate, sales, remaining, method } = f.elements, base = Number(sales.value), mg = Number(remaining.value), pct = Number(rate.value) / 100;
+    let box = $("#comparison");
+    if (!sales.value || !rate.value || !method.selectedIndex) {
+      box.textContent = "매출과 배분율, 차감 방식을 선택하면 두 계산 결과를 볼 수 있어요.";
+      return;
+    }
+    let before = Math.round(Math.max(0, base - mg) * pct), after = Math.max(0, Math.round(base * pct) - mg), choice = method.selectedIndex === 1 ? before : after;
+    box.innerHTML = `매출에서 먼저 차감 \xB7 ${won(before)}<br>작가 몫에서 차감 \xB7 ${won(after)}<br><b>입력액 − 선택한 계산액　${won(amount - choice)}</b><br><small>원 단위 반올림. 세금, 이월, 신규 선지급금은 계산에서 제외해요. 비교 기준이 같은지 확인하세요.</small>`;
+  }
+  var taxKey = "chocomoney.note.tax1";
+  var lastYear = now.getFullYear() - 1;
+  var taxYear = lastYear;
+  var actual = JSON.parse(localStorage.getItem(taxKey) || "[]");
+  var amountsFor = (gross, tax) => [gross, tax, tax == null || gross == null ? null : gross - tax];
+  actual = actual.map((r) => {
+    if (r.combined) return r;
+    let [g, a, b] = r.amounts;
+    return { ...r, previousAmounts: r.amounts, combined: true, amounts: amountsFor(g, a == null || b == null ? null : a + b) };
+  });
+  var metrics = ["세전 지급액", "원천징수 합계", "공제 후 금액"];
+  var sides = ["내 지급 기록", "홈택스 지급명세서"];
+  var types = ["사업소득", "기타소득", "근로소득", "기타"];
+  var trial = [["봄날출판사", 0, 15e5], ["봄날출판사", 1, 18e5], ["초록에이전시", 0, 2e6], ["나무출판", 1, 6e5], ["달빛문화", 0, 9e5], ["달빛문화", 1, 9e5]].map(([payer, side, n]) => ({ payer, side, year: lastYear, type: types[0], combined: true, amounts: amountsFor(n, n * 33 / 1e3), note: "가상 연간 합계" }));
+  var taxRows = () => demo ? trial : actual;
+  var fmt = (v) => v == null ? "미입력" : won(v);
+  function audit() {
+    const map = /* @__PURE__ */ new Map();
+    for (let [i, r] of taxRows().entries()) {
+      if (r.year !== taxYear) continue;
+      let k = JSON.stringify([r.payer.trim().replace(/\s/g, ""), r.type]);
+      if (!map.has(k)) map.set(k, { payer: r.payer, type: r.type, items: [[], []] });
+      map.get(k).items[r.side].push({ ...r, i });
+    }
+    return [...map.values()].map((g) => {
+      let totals = g.items.map((list) => metrics.map((_, j) => !list.length || list.some((r) => r.amounts[j] == null) ? null : list.reduce((a, r) => a + r.amounts[j], 0)));
+      let diff = metrics.map((_, j) => totals.some((t) => t[j] == null) ? null : totals[1][j] - totals[0][j]);
+      let status = !g.items[0].length ? "내 기록 없음" : !g.items[1].length ? "홈택스 자료 없음" : diff.some((n) => n != null && n !== 0) ? "금액 차이" : diff.includes(null) ? "일부 미입력" : g.items.flat().some((r) => r.estimated) ? "예상액 포함" : "일치";
+      return { ...g, totals, diff, status };
+    }).sort((a, b) => Number(a.status === "일치") - Number(b.status === "일치"));
+  }
+  function annual() {
+    const entries = /* @__PURE__ */ new Map(), keyOf = (s) => s.replace(/\s/g, "");
+    function entry(s) {
+      let k = keyOf(s);
+      if (!entries.has(k)) entries.set(k, { name: s, manual: [], auto: [], reported: [] });
+      return entries.get(k);
+    }
+    for (let r of taxRows()) if (r.year === taxYear && r.type === types[0]) entry(r.payer)[r.side ? "reported" : "manual"].push(r);
+    let missing = 0;
+    for (let r of rows()) {
+      if (Number(r.m.slice(0, 4)) !== taxYear) continue;
+      if (r.gross == null) {
+        missing++;
+        continue;
+      }
+      entry(r.s).auto.push({ amounts: [r.gross, r.tax] });
+    }
+    const add = (list, fn) => list.length ? list.reduce((s, r) => s + fn(r), 0) : null;
+    let items = [...entries.values()].map((e) => {
+      let mine = e.manual.length ? e.manual : e.auto;
+      let gross = add(mine, (r) => r.amounts[0]), reported = add(e.reported, (r) => r.amounts[0]);
+      let tax = add(mine, (r) => r.amounts[1] ?? Math.round(r.amounts[0] * 33 / 1e3));
+      let estimate = mine.some((r) => r.estimated || r.amounts[1] == null);
+      return { name: e.name, gross, reported, tax, estimate, source: e.manual.length ? "내 지급 기록" : e.auto.length ? "정산서" : "", diff: gross == null || reported == null ? null : reported - gross };
+    });
+    const total = (k) => add(items.filter((r) => r[k] != null), (r) => r[k]);
+    return { items, missing, gross: total("gross"), tax: total("tax"), reported: total("reported") };
+  }
+  function annualView() {
+    let a = annual();
+    return `<section style="margin-bottom:16px"><div class="row wrap"><h2>${taxYear}년 출판사\xB7에이전시 합계</h2><small>${demo ? "예시 \xB7 " : ""}사업소득 기준</small></div>
+<div class="row wrap hint">${[["신고 예상액 \xB7 세전", a.gross], ["원천징수 합계" + (a.items.some((v) => v.estimate) ? " (3.3% 추정 포함)" : " (3.3% 등)"), a.tax], ["홈택스 신고액 \xB7 입력분", a.reported]].map(([l, n]) => `<div>${l}<h2>${n == null ? "—" : won(n)}</h2></div>`).join("")}</div>
+${a.items.map((r) => `<div class=item><div class="row wrap"><b style="overflow-wrap:anywhere">${esc(r.name)}</b><span class="pill ${r.diff ? "danger" : ""}">${r.diff == null ? r.gross == null ? "내 자료 없음" : "홈택스 미입력" : r.diff === 0 ? "세전 금액 일치" : "홈택스가 " + won(Math.abs(r.diff)) + (r.diff > 0 ? " 많음" : " 적음")}</span></div><div class="row wrap" style="margin-top:8px"><span>신고 예상액 <b>${fmt(r.gross)}</b></span><span>홈택스 <b>${fmt(r.reported)}</b></span></div><small>${r.source} \xB7 원천징수 ${fmt(r.tax)}${r.estimate ? " (추정 포함)" : ""}</small></div>`).join("")}
+<p class=muted style="margin-top:12px">정산월 기준으로 세전 지급액을 합산해요. 원천징수액이 비어 있으면 건별로 3.3%를 반올림해 추정해요. 같은 지급처의 ‘내 지급 기록’이 있으면 해당 연도의 정산서 합계를 대신해요. ${a.missing ? "세전 금액이 없는 정산 내역 " + a.missing + "건은 자동 합산에서 제외했어요." : ""}</p></section>`;
+  }
+  function taxPage() {
+    const groups = audit(), issues = groups.filter((g) => g.status !== "일치").length;
+    let years = [.../* @__PURE__ */ new Set([taxYear, now.getFullYear(), ...Array.from({ length: 7 }, (_, i) => lastYear - i), ...taxRows().map((r) => r.year), ...rows().map((r) => Number(r.m.slice(0, 4)))])].sort().reverse();
+    main.innerHTML = `<div class="row top"><h1>종소세 대조</h1><label class="flex right">귀속연도<select id=ty>${opts(years, taxYear)}</select></label><button onclick="taxExport()" ${groups.length || annual().items.length ? "" : "disabled"}>엑셀 저장</button></div>
+${annualView()}<section><div class="row wrap"><h2>대조 자료 추가</h2></div>
+<p class=hint>${demo ? "가상 자료예요. 실제 자료는 우측 상단 ‘내 정산’에서 입력하세요. " : ""}귀속연도와 지급처, 소득 구분이 같은 자료를 합산해요. 정산서나 원천징수영수증의 세전 지급액과 원천징수 합계를 홈택스 지급명세서와 비교하세요.</p>
+<div class="flex wrap"><button class=primary onclick="taxForm(0)">＋ 내 지급 기록</button><button onclick="taxForm(1)">＋ 홈택스 자료</button></div>
+<p class=muted style="margin-top:15px">홈택스 자료는 직접 입력해요. 지급처 이름은 공백을 제외하고 일치해야 해요. 차이가 있다면 귀속 시기, 수정본, 누락\xB7중복, 소득 구분부터 확인하세요.</p></section>
+<details style="margin-top:15px"><summary>직접 입력한 자료 확인 \xB7 수정 (${groups.length}개 그룹)</summary>${groups.map((g) => `<section style="margin-top:16px"><div class="row wrap"><h2 style="overflow-wrap:anywhere">${esc(g.payer)} <small>${g.type}</small></h2><span class="pill ${g.status === "일치" ? "" : "danger"}">${g.status}</span></div>
+<div class=scroll><table><thead><tr><th>구분</th>${metrics.map((n) => `<th class=amount>${n}</th>`).join("")}</tr></thead><tbody>${[...g.totals, g.diff].map((a, j) => `<tr><td>${sides[j] || "홈택스 − 내 기록"}</td>${a.map((n) => `<td class="amount ${j === 2 && n ? "danger" : ""}">${j === 2 && n == null ? "—" : fmt(n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+<details style="margin-top:14px"><summary>자료 확인 \xB7 수정 (${g.items.flat().length}건)</summary>${g.items.flat().map((r) => `<div class="item row wrap"><div style="overflow-wrap:anywhere">${sides[r.side]} \xB7 ${fmt(r.amounts[0])}<br><small>${r.estimated ? "3.3% 예상액 \xB7 " : ""}${esc(r.note)}</small></div><button onclick="taxForm(${r.side},${r.i})">수정</button></div>`).join("")}</details></section>`).join("")}
+</details><footer>비교 결과는 입력한 자료 기준이에요. 미입력은 0원과 구분해요. 신고 오류를 확정하거나 신고서를 제출하지 않아요.<br>${demo ? "예시 변경은 새로고침하면 초기화돼요." : "이 브라우저에만 저장돼요. 정산서 수정 후 대조 자료도 따로 갱신하세요."}</footer>`;
+    $("#ty").onchange = (e) => {
+      taxYear = Number(e.target.value);
+      taxPage();
+    };
+  }
+  function taxForm(side, i = -1) {
+    let r = taxRows()[i] || { year: taxYear, payer: "", type: types[0], amounts: [], note: "" };
+    let sources2 = [.../* @__PURE__ */ new Set([...rows().map((x) => x.s), ...taxRows().map((x) => x.payer)])];
+    let choices = rows().map((x, j) => `<option value="${j}">${x.m} \xB7 ${esc(x.s)} \xB7 ${esc(x.t)} \xB7 ${won(x.n)}</option>`).join("");
+    dlg.innerHTML = title(sides[side] + (demo ? " \xB7 예시" : "")) + `<form id=taxForm><p class=hint>같은 지급처의 연간 합계 또는 개별 지급 건을 모두 입력하세요. 내 지급 기록은 그 지급처의 자동 합계를 대체해요. 같은 금액을 두 번 넣지 않도록 주의하세요. 주민등록번호나 계좌번호는 입력하지 마세요.</p>
+${!side && choices && i < 0 ? `<label>기존 정산 내역 참고 (선택)<select id=from><option value="">직접 입력</option>${choices}</select></label><p id=ref class=muted></p>` : ""}
+<div class=fields><label>귀속연도<input name=year type=number required min=1900 max=9999 value="${r.year}"></label><label>소득 구분<select name=category>${opts(types, r.type)}</select></label>
+<label>지급처 법인명<input name=payer required list=payers value="${esc(r.payer)}"></label><datalist id=payers>${opts(sources2)}</datalist>
+${metrics.slice(0, 2).map((l, j) => `<label>${l} (원)<input type=number name=v${j} ${j ? "" : "required"} value="${r.amounts[j] ?? ""}" placeholder="${j ? "공제액 그대로" : "세전 금액"}"></label>`).join("")}</div>
+<div class=hint><div class="row wrap"><b id=afterTax></b>${side ? "" : "<button type=button id=estimate>3.3%로 계산</button>"}</div><small id=taxHelp></small></div>
+${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((n) => n != null) ? `<p class=hint>이전 세액 중 ${won(r.previousAmounts.slice(1).find((n) => n != null))}만 기록돼 있어요. 정산서에서 전체 공제액을 확인해 주세요.</p>` : ""}
+<label>메모<input name=memo placeholder="예) 3월분 또는 연간 합계" value="${esc(r.note)}"></label>
+<div class="row wrap" style="margin-top:16px">${i >= 0 ? '<button type=button class="plain danger" id=delTax>자료 삭제</button>' : ""}<button class="primary right">대조 자료 저장</button></div></form>`;
+    const form = $("#taxForm"), f = form.elements;
+    let estimated = !!r.estimated;
+    function updateTax() {
+      let gross = f.v0.value, tax = f.v1.value;
+      if (estimated) f.v1.value = tax = gross === "" ? "" : String(Math.round(Number(gross) * 33 / 1e3));
+      $("#afterTax").textContent = "공제 후 금액　" + (gross === "" || tax === "" ? "—" : won(Number(gross) - Number(tax)));
+      $("#taxHelp").textContent = estimated ? "3.3% 예상액이에요. 원 단위 반올림으로 실제와 다르면 정산서 금액으로 수정하세요." : "원천징수액은 한 칸에 합계로 입력하세요. 공제 후 금액은 세전 지급액에서 원천징수액만 뺀 값이에요.";
+      if (!side) $("#estimate").disabled = gross === "" || f.category.value !== types[0];
+    }
+    f.v0.oninput = updateTax;
+    f.v1.oninput = () => {
+      estimated = false;
+      updateTax();
+    };
+    f.category.onchange = () => {
+      if (estimated) f.v1.value = "";
+      estimated = false;
+      updateTax();
+    };
+    if (!side) $("#estimate").onclick = () => {
+      estimated = true;
+      updateTax();
+    };
+    updateTax();
+    if ($("#from")) $("#from").onchange = (e) => {
+      let x = rows()[e.target.value];
+      estimated = false;
+      f.v0.value = x?.gross ?? "";
+      f.v1.value = x?.tax ?? "";
+      updateTax();
+      if (!x) {
+        f.payer.value = f.memo.value = $("#ref").textContent = "";
+        return;
+      }
+      f.payer.value = x.s;
+      f.memo.value = x.m + " " + x.t;
+      $("#ref").textContent = "기록 금액 " + won(x.n) + " \xB7 이월이나 세후 금액일 수 있어요. 실제 귀속연도와 세전 지급액을 원본에서 확인해 주세요.";
+    };
+    function save(list, y) {
+      if (demo) trial = list;
+      else {
+        try {
+          localStorage.setItem(taxKey, JSON.stringify(list));
+          actual = list;
+        } catch {
+          return alert("저장할 수 없어요.");
+        }
+      }
+      taxYear = y;
+      dlg.close();
+      taxPage();
+    }
+    if (i >= 0) $("#delTax").onclick = () => {
+      if (confirm("대조 자료 한 건을 삭제할까요?")) save(taxRows().filter((_, j) => i !== j), taxYear);
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      let v = { year: +f.year.value, payer: f.payer.value.trim(), side, type: f.category.value, combined: true, previousAmounts: r.previousAmounts, amounts: amountsFor(+f.v0.value, f.v1.value === "" ? null : +f.v1.value), note: f.memo.value.trim(), estimated };
+      if (!v.payer || v.amounts.some((n) => n !== null && !Number.isSafeInteger(n))) return alert("지급처와 금액을 확인하세요.");
+      let list = taxRows().slice();
+      if (list.some((x, j) => i !== j && x.payer === v.payer && x.year === v.year && x.side === side && x.type === v.type && x.amounts[0] === v.amounts[0]) && !confirm("같은 지급처와 금액이 있어요. 별도 건으로 저장할까요?")) return;
+      list[i < 0 ? list.length : i] = v;
+      save(list, v.year);
+    };
+    dlg.showModal();
+    icons();
+  }
+  function taxExport() {
+    let wb2 = XLSX.utils.book_new();
+    function add(name, arr) {
+      let ws = XLSX.utils.aoa_to_sheet(arr);
+      ws["!cols"] = arr[0].map(() => ({ wch: 22 }));
+      XLSX.utils.book_append_sheet(wb2, ws, name);
+    }
+    let summary = annual();
+    add("출판사별 합계", [["귀속연도", "사업소득 지급처", "신고 예상액(세전)", "원천징수 합계", "홈택스 입력분", "홈택스−예상액", "기준", "추정 포함"], ...summary.items.map((r) => [taxYear, r.name, r.gross, r.tax, r.reported, r.diff, r.source, r.estimate ? "예" : ""]), [taxYear, "합계", summary.gross, summary.tax, summary.reported]]);
+    add("대조 결과", [["귀속연도", "지급처", "소득 구분", "상태", ...["내 기록", "홈택스", "차이(홈택스−내 기록)"].flatMap((s) => metrics.map((m) => s + " " + m))], ...audit().map((g) => [taxYear, g.payer, g.type, g.status, ...g.totals.flat(), ...g.diff])]);
+    add("입력 자료", [["귀속연도", "지급처", "소득 구분", "출처", ...metrics, "메모"], ...taxRows().filter((r) => r.year === taxYear).map((r) => [r.year, r.payer, r.type, sides[r.side], ...r.amounts, (r.estimated ? "3.3% 예상액 \xB7 " : "") + r.note])]);
+    XLSX.writeFile(wb2, taxYear + "년 귀속 종소세 대조.xlsx");
+  }
+  Object.assign(window, { taxForm, taxExport });
+  function incomeSummary(all, months, projected) {
+    const year = month.slice(0, 4);
+    const years = [...new Set(months.map((m) => m.slice(0, 4)))];
+    const yearMonths = months.filter((m) => m.startsWith(year + "-"));
+    const entries = (month === yearMonths[0] ? projected : forecast(all, year + "-12").projected).filter((r) => r.m.startsWith(year + "-"));
+    const amounts = new Map(group(entries, "m"));
+    return `<section class=income>
+ <div class="row wrap">
+ <div><div class=flex><select aria-label="수입 연도" onchange="changeMonth(this.value)">${years.map((y) => `<option value="${months.find((m) => m.startsWith(y + "-"))}" ${y === year ? "selected" : ""}>${y}년</option>`).join("")}</select><h2>연간 총수입</h2></div>
+ <strong id=annualTotal>${won(sum(entries))}</strong></div>
+ <div class="flex split wrap">${kinds.filter((k) => entries.some((r) => kindOf(r) === k)).map((k) => `<div><small>${k}</small><br><b>${won(sum(entries.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</div>
+ </div>
+ <details><summary>1월~12월 중 ${yearMonths.length}개월 기록 \xB7 월별 합계 보기</summary>
+ <div class=monthGrid>${Array.from({ length: 12 }, (_, i) => {
+      const m = year + "-" + pad(i + 1), has = yearMonths.includes(m);
+      return `<button class="${month === m ? "selectedMonth" : ""}" ${has ? 'onclick="changeMonth(this.value)"' : "disabled"} value="${m}"><small>${i + 1}월</small><b>${has ? won(amounts.get(m) || 0) : "—"}</b></button>`;
+    }).join("")}</div>
+ <p class=muted>정산 내역 기준으로 계산해요. 이월금은 입금 확인한 달에만 포함해요. 대시는 기록이 없는 달이에요.</p></details></section>`;
+  }
+  const bankKey="chocomoney.note.publisherBank.v1";
+  const practiceBank=new Map(), bank=new Map(JSON.parse(localStorage.getItem(bankKey)||"[]"));
+  let bankRows=[];
+  function platformName(x){
+    const name=String(x??"").trim().replace(/\s+/g," ");
+    return new Map([["네이버시리즈","네이버 시리즈"],["카카오페이지","카카오페이지"],["리디북스","리디"],["리디","리디"]]).get(name.replace(/\s/g,""))||name;
+  }
+  function publishers(raw, projected, verified){
+    const names=[...new Set([...raw,...projected].map(r=>r.s))];
+    bankRows=names.map(s=>{
+      const lines=raw.filter(r=>r.s===s);
+      const totals=group(lines.map(r=>({p:r.platform||"플랫폼 미지정",n:r.platformAmount??(r.n-delta(r))})),"p");
+      const reported=[...new Set(lines.map(r=>r.statementBank).filter(Number.isSafeInteger))];
+      const received=[...verified].filter(r=>r.s===s&&r.date.startsWith(month)).reduce((v,r)=>v+r.amount,0);
+      const id=JSON.stringify([month,s]),actual=(demo?practiceBank:bank).get(id);
+      return {s,totals,reported,received,id,actual};
+    });
+    return `<section class=publishers><h2>출판사별 정산 · ${+month.slice(5)}월</h2>
+    <small>플랫폼 금액은 정산서 기준이에요. 출판사 입금액은 통장에서 확인한 월 합계로 기록해요. 수입에 다시 더하지 않아요.</small>
+    <div class=publist>${bankRows.map(({s,totals,reported,received,actual},i)=>`
+    <div class=pub><strong>${esc(s)}</strong>
+    <div class=pair><span>플랫폼 합계</span><b>${won(totals.reduce((v,x)=>v+x[1],0))}</b></div>
+    ${totals.map(([p,n])=>`<div class=pair><small>${esc(p)}</small><small>${won(n)}</small></div>`).join("")}
+    <div class="pair bank"><span>출판사 입금액</span><b>${actual==null?"미확인":won(actual)}</b></div>
+    ${reported.length?`<small>정산서상 입금액 · ${reported.length===1?won(reported[0]):"금액이 달라 확인 필요"}</small><br>`:""}
+    ${received?`<small>이월금 입금 확인 · ${won(received)}</small><br>`:""}
+    <div class=pair style="margin-bottom:0"><small>${actual==null?"통장 확인 후 입력":"확인 완료"}</small><button onclick="editBank(${i})">${actual==null?"입금 확인":"입금액 수정"}</button></div></div>`).join("")}</div></section>`;
+  }
+  window.editBank=i=>{
+    const {s,reported,received,id,actual}=bankRows[i];
+    dlg.innerHTML=title("출판사 입금액")+ `<form id=bankForm><b>${esc(s)} · ${month}</b><p class=hint>이월금 등 이번 달에 받은 금액을 모두 포함해 한 번만 입력해 주세요. 입금이 없으면 0원을 입력하세요.</p>
+    <label>실제 입금 합계 (원)<input required type=number min=0 max=9007199254740991 name=amount value="${actual??(reported.length===1?reported[0]:received||"")}"></label>
+    <label class="flex hint"><input required type=checkbox style="width:auto">통장 입금 내역을 확인했어요</label>
+    <div class=row>${actual!=null?'<button type=button id=resetBank>확인 취소</button>':""}<button class="primary right">저장</button></div></form>`;
+    const save=n=>{
+      const target=demo?practiceBank:bank,next=new Map(target);
+      if(n==null)next.delete(id);else next.set(id,n);
+      if(!demo)try{localStorage.setItem(bankKey,JSON.stringify([...next]))}catch{return alert("저장 공간을 확인해 주세요.")}
+      if(n==null)target.delete(id);else target.set(id,n);
+      dlg.close();render();
+    };
+    $("#bankForm").onsubmit=e=>{e.preventDefault();save(e.target.elements.amount.valueAsNumber)};
+    if($("#resetBank"))$("#resetBank").onclick=()=>save(null);
+    dlg.showModal();icons();
+  };
+  function render() {
+    let all = rows(), months = [.../* @__PURE__ */ new Set([...all.map((r) => r.m), ...[...forecast(all, "").verified].map((r) => r.date.slice(0, 7))])].sort().reverse();
+    if (!months.includes(month)) month = tab ? "" : months[0] || "";
+    const { projected, states, verified } = forecast(all, month), raw = all.filter((r) => !month || month === r.m);
+    let a = projected.filter((r) => !month || month === r.m), total = sum(a), books = group(a.map((r) => ({ ...r, work: workName(r) })), "work"), src = group(a, "s"), pos = src.reduce((n, [s, v]) => n + Math.max(v, 0), 0), start = 0;
+    let series = Array.from({ length: 6 }, (_, i) => offset(month || current, i - 5)).map((m) => [m, sum(projected.filter((r) => r.m === m))]), max = Math.max(1, ...series.map((x) => Math.abs(x[1])));
+    document.querySelectorAll("nav button").forEach((el, i) => el.classList.toggle("on", i === tab));
+    document.querySelectorAll(".toggle button").forEach((el, i) => el.classList.toggle("on", i === +!demo));
+    if (tab === 2) {
+      taxPage();
+      icons();
+      return;
+    }
+    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=camera></i>사진 찍기</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 가져와 보세요</h2><p class=muted>쓰던 엑셀이나 CSV를 그대로 가져오세요. 여러 시트와 월별 가로표도 읽어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid><section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${month.slice(0, 4)}년 ${+month.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${books.length}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>
+<section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
+<section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
+${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}</section>
+<section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
+${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "이 브라우저에만 저장돼요. 브라우저 데이터를 지우기 전에 엑셀로 백업하세요."}</footer>`;
+    if (tab && all.length) search(find);
+    icons();
+  }
+  function table(a, del = false) {
+    return `<div class=scroll><table><thead><tr><th>정산월</th><th>작품명</th><th>출판사</th><th>플랫폼</th><th>플랫폼 금액</th><th>출판사 입금액(월)</th><th style="text-align:right">정산액</th><th>세전 지급액</th><th>원천징수 합계</th><th>파일명</th><th></th></tr></thead><tbody>${a.map((r) => `<tr><td>${r.m}</td><td>${esc(r.t)}</td><td>${esc(r.s)}</td><td>${esc(r.platform)}</td><td>${won(r.platformAmount??(r.n-delta(r)))}</td><td>${fmt(r.statementBank)}</td><td class=amount>${won(r.n)}</td><td>${fmt(r.gross)}</td><td>${fmt(r.tax)}</td><td>${esc(r.f)}</td><td>${del && !demo ? `<button class=plain onclick="editRow(${data.indexOf(r)})">수정</button></td><td><button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  var filtered;
+  function search(q) {
+    find = q;
+    filtered = rows().filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
+    $("#result").innerHTML = `<p class=hint>${filtered.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(filtered))}</p>` + records(filtered) + (demo ? "" : batchList());
+  }
+  function batchList() {
+    let ids = [...new Set(filtered.map((r) => r.id))].reverse();
+    return '<h2 style="margin:28px 0 8px">가져온 자료</h2><small>교체하면 선택한 파일로 가져온 모든 달의 내역이 바뀝니다. 한 건만 바꾸려면 위에서 수정을 누르세요.</small>' + ids.map((id) => {
+      let a = data.filter((r) => r.id === id);
+      return `<div class="row item wrap"><div style="overflow-wrap:anywhere;max-width:100%"><b>${esc(a[0].f)}</b><br><small>${esc([...new Set(a.map((r) => r.m + " " + r.s))].join(", "))} \xB7 ${a.length}건 \xB7 ${won(sum(a))}</small></div><button onclick="upload('${id}')">수정본으로 교체</button></div>`;
+    }).join("");
+  }
+  const dateNotice='<aside class="hint dateNotice"><b>실제 입금일 기준으로 저장해 주세요.</b><br>정산서를 받은 날이나 정산서에 적힌 정산일과 다를 수 있어요. 4월에 정산서를 받고 5월에 입금됐다면 5월로 저장하세요. 아직 받지 못한 이월금은 이월로 기록하고 입금 후 확인해 주세요.</aside>';
+  function editRow(i) {
+    let practice = demo && i >= 0;
+    let r = rows()[i] || { t: "", s: "", n: "", m: current, id: makeId(), f: "직접 입력" };
+    dlg.innerHTML = title(practice ? "예시 수정 \xB7 새로고침하면 초기화돼요" : data[i] ? "내역 수정" : "직접 입력") + `<form id=edit>${dateNotice}<p class=hint>배분율이 반영된 작가 정산액을 그대로 입력하세요. 배분율을 다시 곱하지 않아요.</p><div class=fields><label>작품 분야<select name=kind>${opts(kinds, kindOf(r))}</select></label><label>정산월 (입금 기준)<input required type=month name=m value="${r.m}"></label><label>출판사 / 정산처<input required name=s value="${esc(r.s)}"></label><label>플랫폼<input name=platform value="${esc(r.platform)}" placeholder="예) 리디"></label><label>플랫폼 정산액 (선택)<input name=platformAmount type=number value="${r.platformAmount??""}" placeholder="비우면 발생액 사용"></label><label>작품명<input required name=t value="${esc(r.t)}"></label><label><span id=basis>이번 달 발생액 (원)</span><input required type=number name=n value="${r.n === "" ? "" : r.isNet || !tags(r) ? r.n : r.n - delta(r)}"></label></div><label class="flex hint"><input style="width:auto" type=checkbox id=net ${i < 0 || r.isNet || !tags(r) ? "checked" : ""}>MG\xB7선인세 차감까지 반영된 금액이에요</label><h2>이월금 \xB7 MG \xB7 선인세</h2><p class=hint>자동 이월을 설정했다면 이월 두 칸은 비워 두세요. 직접 입력한 달은 해당 출판사의 자동 계산을 건너뛰어요.</p><small>체크하면 차감 내역을 기록해도 정산서 금액을 그대로 저장해요.</small><div class=fields>${extra(r)}</div><div class=hint id=calc></div><details style="margin-bottom:14px"><summary>종소세 대조용 금액 (선택)</summary><div class=fields><label>세전 지급액<input type=number name=gross value="${r.gross ?? ""}"></label><label>원천징수 합계 (3.3% 등)<input type=number name=tax value="${r.tax ?? ""}"></label></div><small>위에 적은 정산액에서 다시 빼지 않아요.</small></details>${inspectFields(r)}<button class="primary right">저장</button></form>`;
+    const calc = () => {
+      let net = $("#net").checked, d = delta(readExtra($("#edit"))), n = Number($("#edit").elements.n.value);
+      $("#basis").textContent = net ? "정산서상 작가 금액 (원)" : "차감 전 작가 몫 (원)";
+      compare($("#edit"), net ? n : n + d);
+      $("#calc").textContent = "저장할 금액 " + won(net ? n : n + d) + " \xB7 자동 이월 적용 전";
+    };
+    $("#net").onchange = () => {
+      let x = $("#edit").elements.n;
+      x.value = Number(x.value) + ($("#net").checked ? 1 : -1) * delta(readExtra($("#edit")));
+      calc();
+    };
+    $("#edit").oninput = calc;
+    calc();
+    $("#edit").onsubmit = (e) => {
+      e.preventDefault();
+      let v = Object.fromEntries(new FormData(e.target));
+      Object.assign(v, readExtra(e.target));
+      for (let k of ["gross", "tax"]) v[k] = v[k] === "" ? null : Number(v[k]);
+      v.isNet = $("#net").checked;
+      if (v.method === methods[0]) v.method = "";
+      v.n = Number(v.n) + ($("#net").checked ? 0 : delta(v));
+      v.s = v.s.trim();v.platform=platformName(v.platform);v.platformAmount=v.platformAmount===""?null:Number(v.platformAmount);
+      v.t = v.t.trim();
+      if (!v.s || !v.t || !checked(v)) return alert("입력값을 확인해 주세요.");
+      if (practice) {
+        sample[i] = { ...r, ...v };
+        dlg.close();
+        render();
+        return;
+      }
+      let a = data.slice();
+      a[i < 0 ? a.length : i] = { ...r, ...v };
+      if (persist(a)) {
+        dlg.close();
+        demo = false;
+        month = find = "";
+        tab = 1;
+        render();
+      }
+    };
+    dlg.showModal();
+    icons();
+  }
+  var makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  function write(a, name) {
+    let wb2 = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([["정산월", "작품명", "정산처", "정산액", "파일명", "발생액", ...Object.values(labels), "작품 분야", "정산 기준 매출", "배분율", "차감 방식", "차감 전 미회수 MG", "세전 지급액", "원천징수 합계","플랫폼","플랫폼 정산액","출판사 입금액"], ...a.map((r) => [r.m, r.t, r.s, r.n, r.f, r.n - delta(r), ...keys.map((k) => r[k] || 0), kindOf(r), r.sales ?? "", r.rate ?? "", r.method ?? "", r.remaining ?? "", r.gross ?? "", r.tax ?? "",r.platform||"",r.platformAmount??"",r.statementBank??""])]);
+    ws["!cols"] = [14, 32, 22, 18, 35].map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb2, ws, "정산");
+    XLSX.writeFile(wb2, name + ".xlsx");
+  }
+  function persist(a) {
+    try {
+      localStorage.setItem(key, JSON.stringify(a));
+      data = a;
+      return true;
+    } catch {
+      alert("저장 공간이 부족하거나 브라우저 저장이 차단됐어요.");
+      return false;
+    }
+  }
+  var file;
+  var wb;
+
+  var valid;
+  var url;
+  var title = (t) => `<div class=row><h2>${t}</h2><button class=plain aria-label="닫기" onclick="this.closest('dialog').close()"><i data-lucide=x></i></button></div>`;
+  var replaceId = null;
+  function upload(id = null, camera = false) {
+    replaceId = id;
+    dlg.innerHTML = title(id ? "수정본으로 교체" : "정산서 가져오기") + `${dateNotice}<p class=hint>작가님이 쓰던 엑셀을 그대로 가져오세요. 여러 시트와 월별 가로표를 읽고 저장 전에 합계를 보여드려요. 원본이 바뀌면 파일을 다시 선택해 주세요. 사진은 자동 인식하고 PDF는 보면서 입력해요.</p><label>기존 엑셀·CSV, 사진 또는 PDF 선택<input type=file accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp" onchange="loadFile(this.files[0])"></label><input hidden id=cam type=file accept="image/*" capture="environment" onchange="loadFile(this.files[0])"><button style="margin:12px 0" onclick="document.querySelector('#cam').click()">카메라로 촬영</button><label>가져올 작품 분야<select id=importKind onchange="if(document.querySelector('#preview'))review()">${opts(kinds)}</select></label><div id=body><button class=plain onclick="template()">연습용 엑셀 받기</button></div>`;
+    dlg.showModal();
+    icons();
+    if (camera) $("#cam").click();
+  }
+  dlg.onclose = () => {
+    scanID++;
+    if (url) URL.revokeObjectURL(url);
+    dlg.innerHTML = "";
+    wb = valid = file = null;sheets=[];
+  };
+  async function loadFile(f) {
+    if (!f) return;
+    file = f;
+    scanID++;
+    let body = $("#body");body.oninput=body.onchange=null;valid=[];sheets=[];
+    body.innerHTML = "<p class=hint>읽는 중…</p>";
+    try {
+      if (/\.(pdf|png|webp|heic|heif|jpe?g)$/i.test(f.name)) {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(f.slice(0, f.size, /\.pdf$/i.test(f.name) ? "application/pdf" : "image/" + f.name.split(".").pop().toLowerCase().replace("jpg", "jpeg")));
+        body.innerHTML = (/\.pdf$/i.test(f.name) ? `<iframe title="정산서" src="${url}" width="100%" height="300"></iframe><a href="${url}" target=_blank rel=noopener>PDF 새 창에서 보기</a>` : `<div class=scroll><a href="${url}" target=_blank rel=noopener><img style="width:100%" src="${url}"></a></div>`) + `<p class=hint>실제 입금월과 금액을 확인하세요. 차감 전 발생액을 입력하세요. 이미 차감된 금액이라면 차감액을 또 적지 마세요.</p><div class=fields><label>정산월 (입금 기준)<input type=month id=fm value="${current}"></label><label>정산처<input id=fs placeholder="출판사명"></label></div><div id=lines></div><button class=plain onclick="line()">＋ 작품 추가</button><div id=preview></div>`;
+        line();
+        if (!/\.pdf$/i.test(f.name)) {
+          let el = document.createElement("div");
+          el.className = "hint";
+          el.id = "ocr";
+          $("#body .hint").before(el);
+          scan(f, el);
+        }
+        return;
+      }
+      let buf = await f.arrayBuffer();
+      if (file !== f || !body.isConnected) return;
+      if (/\.csv$/i.test(f.name)) {
+        let str;
+        try {
+          str = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+        } catch {
+          str = new TextDecoder("euc-kr").decode(buf);
+        }
+        wb = XLSX.read(str, { type: "string", raw: true });
+      } else wb = XLSX.read(buf, { cellDates: true });
+      sheet();
+    } catch {
+      body.innerHTML = "<p class=hint>파일을 읽지 못했어요. 암호를 풀거나 XLSX, CSV로 다시 저장해 주세요.</p>";
+    }
+  }
+  let sheets=[],skipSaved=true;
+  const cleanHeader=x=>String(x??"").replace(/\s|\(원\)|\[원\]/g,"");
+  const moneyText=x=>String(x??"").replace(/[₩원\s]/g,"").replace(/^\((.+)\)$/,"-$1");
+  const fields=[
+    ["t","작품명",/^(작품(명|제목|이름)?|도서명|책제목|제목|타이틀|title)$/i],
+    ["n","작가 정산액",/^(실수령(액|금액)?|실지급(액|금액)|세후(금액|정산액)|실입금액|수령액|정산금액|정산액|작가정산액|지급액|금액|인세|수입|수익|입금액|입금금액|원고료|정산금|수입금액|지급금액|amount)$/i],
+    ["m","입금일 / 월",/^(입금|지급|정산)(월|년월|일|일자|날짜)|^(기간|년월|연월|일자|날짜|월|date)$/i],
+    ["s","출판사 / 정산처",/^(정산처|출판사|에이전시|유통사|출판사명칭|출판사\/정산처|출판|계약사|거래처|입금처|지급처|회사|업체|CP|publisher)(명|이름)?$/i],
+    ["gross","세전 지급액",/^(세전지급액|세전금액|공제전금액|세전|세전정산액)$/],
+    ["tax","원천징수 합계",/^(원천징수(액|세액|합계)?|3[.]3%(공제액)?|공제액\(3[.]3%\)|세금|원천세)$/],
+    ["platform","플랫폼",/^(플랫폼(명|이름)?|서비스명|판매처|서점명|유통채널|platform)$/i],
+    ["platformAmount","플랫폼 정산액",/^플랫폼(별)?(정산)?(금액|액|합계)/],
+    ["statementBank","출판사 월 입금액",/^(출판사|월)(월)?(실제|실)?입금(액|금액|합계)|^입금합계/],
+    ["kind","작품 분야",/^(작품)?(종류|유형|분야|구분|장르)$/],
+    ["year","연도",/^(입금|정산)?(연도|년도|년)$/]
+  ];
+  function monthLabel(x){
+    if(x instanceof Date)return parseMonth(x);
+    const label=cleanHeader(x);
+    const m=label.match(/^(?:((?:19|20)\d\d)[년./_-]?)?(0?[1-9]|1[012])월(?:수입|정산액|정산|금액)?$/);
+    if(m)return (m[1]?m[1]+"-":"")+pad(m[2]);
+    return /^(19|20)\d{2}[./-]?(0?[1-9]|1[012])$/.test(label)?parseMonth(label):"";
+  }
+  function yearIn(s){return String(s).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/)?.[1]||""}
+  function columns(header){
+    let h=header.map(cleanHeader),ix=fields.map(f=>h.findIndex(c=>f[2].test(c)));
+    let paid=h.findIndex(c=>/^(출판사)?(실제|실)?입금(일자|일|월|날짜)/.test(c));
+    if(paid>=0)ix[2]=paid;
+    const net=h.findIndex(c=>/^(실지급액|실수령액|세후금액|실입금액)$/.test(c));
+    if(net>=0)ix[1]=net;
+    if(ix[1]<0&&ix[7]>=0){ix[1]=ix[7];ix[7]=-1}
+    return ix;
+  }
+  function analyse(sh){
+    const h=sh.rows[sh.head-1]||[];
+    sh.ix=columns(h);
+    sh.months=h.map((x,i)=>[i,monthLabel(x)]).filter(x=>x[1]);
+    sh.wide=sh.months.length>0&&(sh.ix[1]<0||sh.months.length>1&&sh.ix[2]<0);
+    sh.year=yearIn(sh.name)||yearIn(sh.rows.slice(0,sh.head-1).flat().join(" "));
+    const month=monthLabel(sh.name);
+    sh.date=month.length===7?month:month&&sh.year?sh.year+"-"+month:"";
+    sh.short=month.length===2?month:"";
+  }
+  function sheet(){
+    skipSaved=true;
+    sheets=wb.SheetNames.map((name,i)=>{
+      const ws=wb.Sheets[name];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",range:0,blankrows:true});
+      for(const {s,e} of ws["!merges"]||[]){
+        if(s.c!==e.c||s.r>=rows.length)continue;
+        const value=rows[s.r]?.[s.c];
+        if(!value)continue;
+        for(let r=s.r+1;r<=Math.min(e.r,rows.length-1);r++)if(rows[r]?.some(c=>c!==""))rows[r][s.c]=value;
+      }
+      let best=-1,head=1;
+      rows.slice(0,100).forEach((row,j)=>{
+        const ix=columns(row);
+        const score=(ix[0]>=0?10:0)+(ix[1]>=0||row.some(monthLabel)?5:0)+ix.filter(n=>n>=0).length;
+        if(score>best){best=score;head=j+1}
+      });
+      const sh={name,rows,head,commonTitle:"",source:"",hidden:!!wb.Workbook?.Sheets?.[i]?.Hidden};
+      analyse(sh);
+      sh.on=!sh.hidden&&sh.ix[0]>=0&&(sh.wide||sh.ix[1]>=0)&&!/(요약|집계|합계|총계|통계|summary)/i.test(name);
+      return sh;
+    });
+    if(!sheets.some(sh=>sh.on))(sheets.find(sh=>!sh.hidden)||sheets[0]).on=true;
+    $("#body").innerHTML=`<div class=importBox><h2>기존 엑셀 불러오기</h2><p>저장할 시트를 선택하고 자동으로 찾은 열을 확인하세요. 1월~12월이 가로로 적힌 표도 월별로 나눠요.</p>
+    <div class=fields><label>공통 연도<input id=sharedYear inputmode=numeric placeholder="예) 2025" maxlength=4 value="${yearIn(file.name)}"></label><label>공통 출판사<input id=sharedSource placeholder="예) 봄날출판사"></label></div>
+    <div id=sheetCards></div><label class=checkLine><input type=checkbox id=skipSaved checked>이미 저장한 같은 내역 건너뛰기</label>
+    <small>입금월·분야·작품명·출판사·플랫폼·금액을 비교해요. 금액을 고친 파일은 ‘수정본으로 교체’를 이용하세요.</small></div><div id=preview></div>`;
+    $("#sheetCards").innerHTML=sheets.map((sh,i)=>`<div class=sheetCard><label class=checkLine><input type=checkbox data-sheet="${i}" ${sh.on?"checked":""}>${esc(sh.name)}${sh.hidden?" (숨김)":""}</label><div id="config${i}"></div></div>`).join("");
+    sheets.forEach((sh,i)=>mapping(i));
+    $("#body").onchange=e=>{
+      let el=e.target,d=el.dataset;
+      if(d.sheet!=null){sheets[d.sheet].on=el.checked;mapping(+d.sheet)}
+      if(d.index!=null){
+        const sh=sheets[d.index];
+        if(d.col!=null)sh.ix[d.col]=+el.value;
+        else if(d.key==="head"){sh.head=Math.min(sh.rows.length||1,Math.max(1,Math.floor(+el.value)));analyse(sh)}
+        else sh[d.key]=d.key==="wide"?el.value==="wide":el.value;
+        if(d.col!=null||["wide","head"].includes(d.key))mapping(+d.index,true);
+      }
+      if(el.id==="skipSaved")skipSaved=el.checked;
+      review();
+    };
+    $("#body").oninput=e=>{
+      const el=e.target,d=el.dataset;
+      if(["year","date","source","commonTitle"].includes(d.key))sheets[d.index][d.key]=el.value;
+      if(el.matches("#sharedYear,#sharedSource,input[data-key=commonTitle],input[data-key=year],input[data-key=source],input[data-key=date]"))review();
+    };
+    review();
+  }
+  function mapping(i,open=false){
+    const sh=sheets[i],box=$("#config"+i);
+    if(!sh.on){box.innerHTML="";return}
+    const h=sh.rows[sh.head-1]||[],attrs='data-index="'+i+'"';
+    
+    box.innerHTML=`<small id="status${i}"></small><details ${open||sh.ix[0]<0||(!sh.wide&&sh.ix[1]<0)||sheets.length===1?"open":""}><summary>열 확인 및 변경</summary>
+    <div class=fields><label>열 제목이 있는 행<input type=number min=1 ${attrs} data-key=head value="${sh.head}"></label>
+    <label>표 형식<select ${attrs} data-key=wide><option value=rows>한 줄에 한 건</option><option value=wide ${sh.wide?"selected":""}>월별 금액이 가로로</option></select></label>
+    ${fields.map(([k,l],j)=>sh.wide&&[1,2,4,5,7,8].includes(j)?"":`<label>${l}<select ${attrs} data-col="${j}" id="c${k}_${i}"><option value=-1>${j===1?"열 선택":j===0||j===2||j===3?"직접 입력":"사용 안 함"}</option>${h.map((c,n)=>`<option value="${n}" ${sh.ix[j]===n?"selected":""}>${XLSX.utils.encode_col(n)} · ${esc(c instanceof Date?parseMonth(c):c)}</option>`).join("")}</select></label>`).join("")}
+    ${sh.ix[0]<0?`<label>이 시트의 작품명<input ${attrs} data-key=commonTitle placeholder="작품명 입력" value="${esc(sh.commonTitle)}"></label>`:""}
+    ${sh.ix[3]<0?`<label>이 시트의 출판사<input ${attrs} data-key=source placeholder="공통 출판사 사용" value="${esc(sh.source)}"></label>`:""}
+    ${!sh.wide&&sh.ix[2]<0?`<label>입금월<input type=month ${attrs} data-key=date value="${sh.date}"></label>`:""}
+    ${sh.ix[10]<0?`<label>이 시트의 연도<input ${attrs} data-key=year maxlength=4 inputmode=numeric value="${sh.year}" placeholder="공통 연도 사용"></label>`:""}</div>
+    <small>${sh.wide?"월별 작가 정산액 열만 가져와요. 빈칸은 건너뜁니다.":"배분과 차감이 반영된 작가 금액을 선택하세요. 세금은 다시 빼지 않아요."}</small></details>`;
+  }
+  function spreadsheetRows(){
+    const list=[],errors=[];
+    for(const [i,sh] of sheets.entries()){
+      if(!sh.on)continue;
+      const start=list.length,ix=sh.ix,header=sh.rows[sh.head-1]||[],used=ix.filter((n,j)=>n>=0&&(!sh.wide||![1,2,4,5,7,8].includes(j)));
+      const year=sh.year||$("#sharedYear").value.trim(),source=sh.source.trim()||$("#sharedSource").value.trim();
+      let note="";
+      if(ix[0]<0&&!sh.commonTitle.trim()||!sh.wide&&ix[1]<0)note="작품명과 정산액 열을 선택하세요.";
+      else if(sh.wide&&!sh.months.length)note="1월, 2월 또는 2025-01 형식의 월 제목이 필요해요.";
+      else if(new Set(used).size!==used.length||sh.wide&&sh.months.some(([j])=>used.includes(j)))note="서로 다른 열을 선택하세요.";
+      else if(ix[3]<0&&!source)note="출판사를 입력하세요.";
+      else if(!sh.wide&&ix[2]<0&&!sh.date&&!sh.short)note="입금월을 선택하세요.";
+      if(!note)sh.rows.slice(sh.head).forEach((row,j)=>{
+        if(!row.some(c=>c!==""))return;
+        const get=k=>ix[k]<0?"":row[ix[k]]??"";
+        const title=ix[0]<0?sh.commonTitle.trim():get(0),pub=ix[3]<0?source:get(3);
+        if([title,pub,get(6),row[0]].some(v=>/^(총합계|합계|총계|소계|합산|total|합계금액)$/i.test(cleanHeader(v))))return;
+        const y=yearIn(get(10))||year;
+        const monthOf=v=>{
+          const m=String(v).trim().match(/^(0?[1-9]|1[012])월?$/);
+          return m?(/^\d{4}$/.test(y)?y+"-"+pad(m[1]):""):parseMonth(v);
+        };
+        const kind=kinds.includes(get(9))?get(9):$("#importKind").value;
+        const details={kind,...Object.fromEntries(keys.map(k=>[k,0]))};
+        const origin=sh.name+" "+(j+sh.head+1)+"행";
+        if(sh.wide){
+          for(const [col,month] of sh.months){
+            const val=row[col];if(val==null||String(val).trim()==="")continue;
+            list.push([title,val,monthOf(month),pub,details,null,null,get(6),null,null,origin+" "+XLSX.utils.encode_col(col)+"열",i]);
+          }
+          return;
+        }
+        let amount=get(1);
+        if(header[5]==="발생액"&&keys.every((k,j)=>header[6+j]===labels[k])&&ix[1]===3){
+          amount=row[5];
+          keys.forEach((k,j)=>details[k]=Number(row[6+j]));
+          Object.assign(details,{sales:row[13],rate:row[14],method:methods.includes(row[15])?row[15]:"",remaining:row[16]});
+        }
+        const optional=k=>{
+          const v=moneyText(get(k)).replaceAll(",","");
+          if(!v)return null;
+          if(!Number.isSafeInteger(+v)){amount="";return null}
+          return +v;
+        };
+        const extras=[4,5,7,8].map(optional);
+        list.push([title,amount,monthOf(ix[2]<0?sh.date||sh.short:get(2)),pub,details,...extras.slice(0,2),get(6),...extras.slice(2),origin,i]);
+      });
+      if(!note&&start===list.length)note="가져올 데이터가 없어요.";
+      if(note)errors.push(sh.name+" · "+note);
+      $("#status"+i).textContent=note||((sh.wide?"월별 가로표":"내역표")+" · "+(list.length-start)+"건 검토 · 제목 "+sh.head+"행");
+    }
+    return {list,errors};
+  }
+  function line(batch=false) {
+    $("#lines").insertAdjacentHTML("beforeend", `<div class="entry photoRow"><div class=fields>
+    <label>작품명<input class=photoValue placeholder="작품명"></label>
+    <label>발생액 (원)<input class=photoValue placeholder="예) 120,000"></label>
+    <label>플랫폼 (선택)<input class=photoValue placeholder="플랫폼명"></label></div>
+    <button class="plain danger" onclick="this.parentNode.remove();review()">삭제</button><details><summary>이월금 · MG · 선인세 입력</summary><div class=fields>${extra({})}</div></details></div>`);
+    if(!batch)review();
+    return $("#lines").lastElementChild;
+  }
+  dlg.oninput = e => {
+    const x=e.target;
+    if(x.matches("#fm,#fs,.entry input,#photoOK")){
+      if(x.id!=="photoOK"){
+        x.dataset.changed=1;
+        if($("#photoOK"))$("#photoOK").checked=false;
+        if(x.classList.contains("uncertain")){
+          x.classList.remove("uncertain");
+          x.previousElementSibling?.remove();
+        }
+      }
+      review();
+    }
+  };
+  function parseMonth(x) {
+    if(typeof x==="number" && x>=30000 && x<=80000){const d=XLSX.SSF.parse_date_code(x);return d.y+"-"+pad(d.m)}
+    if (x instanceof Date) return x.getFullYear() + "-" + pad(x.getMonth() + 1);
+    let m = String(x??"").trim().match(/^(\d{4})[.\s년\/-]*(\d{1,2})/);
+    return m && +m[2] > 0 && +m[2] < 13 ? m[1] + "-" + pad(m[2]) : "";
+  }
+  function review() {
+    let lines = $("#lines"), list = [], bad = 0;
+    if(lines){
+      list=[...lines.children].map(el=>{
+        const [title,amount,platform]=el.querySelectorAll(".photoValue");
+        return [title.value,amount.value,$("#fm").value,$("#fs").value,readExtra(el),null,null,platform.value];
+      });
+      if($("#photoStatus")){
+        const n=dlg.querySelectorAll(".uncertain").length;
+        $("#photoStatus").textContent=(n?"노란색 "+n+"칸은 인식이 불확실해요. ":"")+"원본과 비교해 주세요. 표시가 없어도 틀릴 수 있어요.";
+      }
+    }
+    const issues=[],badRows=[],counts=new Map();
+    if(!lines){
+      if(!$("#sheetCards"))return;
+      const result=spreadsheetRows();
+      list=result.list;issues.push(...result.errors);
+    }
+    valid = [];
+    const sig=r=>JSON.stringify([r.m,kindOf(r),r.t,r.s,r.platform||"",r.n]);
+    const existing=new Map();
+    for(const r of data)if(r.id!==replaceId)existing.set(sig(r),(existing.get(sig(r))||0)+1);
+    let repeats=0;
+    for (let [title2, amt, date, source, details, gross, tax, platform, platformAmount, statementBank, origin, sheetNumber] of list) {
+      let t = String(title2 ?? "").trim(), s = String(source ?? "").trim(), m = parseMonth(date), v = String(amt ?? "").replace(/[₩원\s]/g, "").replace(/^\((.+)\)$/, "-$1"), n = Number(v.replaceAll(",", ""));
+      if (!t || !s || !m || /^(총합계|합계|총계|소계|합산|total)$/i.test(t.replace(/\s/g, "")) || !/^[-+]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.0+)?$/.test(v) || !Number.isSafeInteger(n)) {
+        bad++;
+        if(origin)badRows.push(origin+" · "+(!m?"입금월 또는 연도 확인":!t?"작품명 확인":!s?"출판사 확인":"금액 확인"));
+        continue;
+      }
+      let row = { m, t, s, n, gross, tax, platform:platformName(platform),platformAmount,statementBank, f: file.name, kind: $("#importKind").value };
+      if (details) {
+        Object.assign(row, details);
+        row.n += delta(row);
+        if (!checked(row)) {
+          bad++;
+          continue;
+        }
+      }
+      if(!Number.isSafeInteger(row.n)){bad++;continue}
+      if(!lines){
+        const id=sig(row),left=existing.get(id)||0;
+        if(left){existing.set(id,left-1);repeats++;if(skipSaved)continue}
+        counts.set(sheetNumber,(counts.get(sheetNumber)||0)+1);
+      }
+      valid.push(row);
+    }
+    let old = data.filter((r) => r.id === replaceId);
+    if(!lines){
+      sheets.forEach((sh,i)=>{if(sh.on&&counts.has(i))$("#status"+i).textContent+=" · 저장 대상 "+counts.get(i)+"건"});
+      if(issues.length){$("#preview").innerHTML='<p class=hint>'+issues.map(esc).join("<br>")+"</p>";valid=[];return}
+      if(!sheets.some(sh=>sh.on)){$("#preview").textContent="시트를 선택하세요.";return}
+    }
+    const info=(repeats?`<p class=hint>이미 저장한 내역 ${repeats}건 · ${skipSaved?"건너뜀":"포함"}</p>`:"")+(badRows.length?`<details open><summary>제외 항목 확인</summary>${badRows.slice(0,30).map(esc).join("<br>")}</details>`:"");
+    $("#preview").innerHTML = info+(replaceId ? `<p class=hint>기존 ${esc(old[0].f)} \xB7 ${old.length}건 ${won(sum(old))}<br>수정 후 ${won(sum(valid))} \xB7 차액 ${won(sum(valid) - sum(old))}</p>` : "") + `<p class=hint><strong>입금 기준 월 · ${[...new Set(valid.map(r=>r.m))].sort().join(", ")||"미선택"}</strong><br>${valid.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(valid))}${bad ? `<br>제외 ${bad}행 \xB7 합계 행, 빈 항목, 월 또는 원 단위 정수 형식을 확인하세요.` : ""}</p>${valid.length ? table(valid.slice(0,100))+(valid.length>100?"<small>처음 100건만 표시해요. 합계와 저장은 전체 기준이에요.</small>":"") : ""}<button class="primary right" style="margin-top:16px" ${!valid.length || lines && bad || $("#photoOK")&&!$("#photoOK").checked ? "disabled" : ""} onclick="commit()">${valid.length}건 ${replaceId ? "교체" : "저장"}</button>`;
+  }
+  function commit() {
+    if(!valid?.length||$("#preview button.primary")?.disabled)return;
+    if($("#preview details")&&!confirm("제외된 행을 빼고 미리보기 내역만 저장할까요?"))return;
+    let keep = data.filter((r) => r.id !== replaceId), old = data.filter((r) => r.id === replaceId), id = replaceId || makeId();
+    if (replaceId && !confirm("기존 파일 전체 " + old.length + "건 (" + [...new Set(old.map((r) => r.m + " " + r.s))].join(", ") + ")을 새 자료 " + valid.length + "건으로 교체할까요? 기존에 직접 수정한 내용도 바뀝니다.")) return;
+    let sig = (r) => JSON.stringify([r.m, kindOf(r), r.t, r.s, r.platform||"", r.n]), seen = new Set(keep.map(sig)), dups = 0;
+    for (let r of valid) {
+      if (seen.has(sig(r))) dups++;
+      seen.add(sig(r));
+    }
+    if (dups && !confirm("정산월, 작품명, 정산처, 금액이 같은 내역이 " + dups + "건 있어요. 중복을 포함해 모두 저장할까요?")) return;
+    if (persist([...keep, ...valid.map((r) => ({ ...r, id }))])) {
+      dlg.close();
+      demo = false;
+      month = find = "";
+      tab = 1;
+      render();
+    }
+  }
+  Object.assign(window, { editRow, upload, loadFile, sheet, mapping, line, review, commit, search, template: () => write(sample.filter((r) => r.m === current).slice(0, 4), "연습용 정산서"), saveFile: () => write(filtered, "정산 내역"), mode: (x) => {
+    demo = x;
+    month = find = "";
+    render();
+  }, page: (x, retain) => {
+    tab = x;
+    find = "";
+    if (!retain) month = "";
+    render();
+    window.scrollTo(0, 0);
+  }, changeMonth: (x) => {
+    month = x;
+    render();
+  }, removeRow: (i) => {
+    if (confirm(data[i].t + " 정산 내역 한 건을 삭제할까요?") && persist(data.filter((_, j) => j !== i))) render();
+  } });
+  render();
+})();
+/*! Bundled license information:
+
+lucide/dist/esm/defaultAttributes.mjs:
+lucide/dist/esm/createElement.mjs:
+lucide/dist/esm/shared/src/utils/mergeClasses.mjs:
+lucide/dist/esm/shared/src/utils/hasA11yProp.mjs:
+lucide/dist/esm/shared/src/utils/toCamelCase.mjs:
+lucide/dist/esm/shared/src/utils/toPascalCase.mjs:
+lucide/dist/esm/replaceElement.mjs:
+lucide/dist/esm/icons/book-open-check.mjs:
+lucide/dist/esm/icons/calculator.mjs:
+lucide/dist/esm/icons/camera.mjs:
+lucide/dist/esm/icons/chevron-right.mjs:
+lucide/dist/esm/icons/download.mjs:
+lucide/dist/esm/icons/file-spreadsheet.mjs:
+lucide/dist/esm/icons/layout-dashboard.mjs:
+lucide/dist/esm/icons/plus.mjs:
+lucide/dist/esm/icons/receipt-text.mjs:
+lucide/dist/esm/icons/trash.mjs:
+lucide/dist/esm/icons/upload.mjs:
+lucide/dist/esm/icons/x.mjs:
+lucide/dist/esm/lucide.mjs:
+  (**
+   * @license lucide v1.93.0 - ISC
+   *
+   * This source code is licensed under the ISC license.
+   * See the LICENSE file in the root directory of this source tree.
+   *)
+*/

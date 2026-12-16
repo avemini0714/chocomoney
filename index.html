@@ -1,0 +1,75 @@
+<!doctype html><html lang=ko data-theme=aqua><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>내 돈 현황 · 작가의 정산 관리</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f5;color:#202f2c;font:15px/1.5 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;letter-spacing:-.035em}header{background:white;border-bottom:1px solid #e3e7e2}main,.head{width:min(1120px,92%);margin:auto}.head,.row,button,.brand,nav,.flex{display:flex;align-items:center;gap:10px}.head{height:76px;gap:55px}.brand{font-size:22px;font-weight:850;letter-spacing:-1.4px;color:#12594c}.brand svg{width:31px;height:31px}nav{height:100%;gap:28px}button,input,select{font:inherit;letter-spacing:inherit;color:inherit;background:white;border:1px solid #dce2dd;padding:10px 15px;border-radius:10px;min-width:0}button,select{cursor:pointer}button{justify-content:center;font-weight:600;white-space:nowrap}button:hover{filter:brightness(.94)}svg{width:18px;height:18px;flex-shrink:0}nav button,.plain{border:0;background:none;color:#697470;padding:6px 0}nav button{height:100%;border-radius:0;border-bottom:3px solid transparent;padding:4px 3px 0}nav .on{border-color:#14765f;color:#11634f}.right{margin-left:auto}.toggle{background:#eff2ef;border-radius:10px;padding:4px;gap:0}.toggle button{font-size:13px;padding:6px 13px;border:none;background:none;color:#64736d}.toggle .on{background:white;color:#146652;box-shadow:0 1px 4px #20352a20;border-radius:7px}.primary{background:#126950;color:white;border-color:transparent;padding:12px 19px}.row{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:-1.6px}h2{font-size:18px}small,.muted,footer{color:#74807d;font-size:13px}.top{margin:37px 0 23px}.grid{display:grid;grid-template-columns:1fr 1.36fr;gap:20px}.lower{grid-template-columns:1.45fr 1fr;margin-top:20px}section,dialog{background:white;border:1px solid #e2e6e0;border-radius:19px;padding:26px 28px;min-width:0;box-shadow:0 3px 7px #0b362705}.hero{background:#104e43;color:white;position:relative;overflow:hidden;border:0;display:flex;flex-direction:column;justify-content:space-between;min-height:268px;padding:30px}.hero>*{z-index:1}.hero .art{position:absolute;right:0;bottom:0;width:48%;height:auto;z-index:0}.total{font-size:clamp(29px,3vw,40px);font-weight:750;letter-spacing:-1.6px;margin-top:6px}.hero small{color:#b5d8ce}.hero b{font-size:20px}.facts{gap:24px}.facts div+div{padding-left:24px;border-left:1px solid #ffffff40}.chart{display:flex;height:155px;gap:3%;align-items:end;margin-top:33px;background:repeating-linear-gradient(to top,#edf1ee 0 1px,transparent 1px 45px)}.col{flex:1;text-align:center;font-size:12px;color:#74807d;position:relative}.bar{background:#abdaca;border-radius:6px 6px 0 0;width:67%;margin:6px auto 0}.col span{position:absolute;top:calc(100% + 6px);left:0;width:100%}.col strong{font-weight:500}.book{display:block;width:34px;height:45px;border-radius:3px 5px 5px 3px;box-shadow:inset 3px 0 #0002,0 2px 3px #0001;flex-shrink:0}.item{padding:15px 0;border-bottom:1px solid #eff1ed}.item:last-child{border:none;padding-bottom:0}.item b{overflow-wrap:anywhere}.track{height:5px;background:#eef2ee;width:100%;margin-top:7px;border-radius:4px;overflow:hidden}.track div{height:100%;background:#3c9981}.amount{text-align:right;white-space:nowrap}.ring{margin:25px auto;width:158px;height:158px;border-radius:100%;display:grid;place-items:center}.ring div{background:white;border-radius:50%;width:112px;height:112px;display:grid;place-content:center;text-align:center}.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}.legend{margin-top:12px;font-size:14px;overflow-wrap:anywhere}footer{text-align:center;padding:27px}.scroll{overflow:auto;max-height:52vh}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}td,th{text-align:left;border-bottom:1px solid #edf0ec;padding:13px 9px}th{background:#f5f7f5;position:sticky;top:0}dialog{width:min(720px,94%);max-height:92vh;color:inherit}dialog::backdrop{background:#10241f70}label{display:grid;gap:5px;font-size:14px}label>*{width:100%}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.hint{background:#eff7f2;color:#24644f;padding:13px;border-radius:9px;font-size:14px;margin:15px 0}.empty{text-align:center;padding:70px 5px}.empty button{margin:24px auto}.empty p{margin-top:12px}.wrap{flex-wrap:wrap}.danger{color:#ae423c}button:disabled{opacity:.45;cursor:default}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.head{gap:18px}.hero .art{max-width:220px}.chart{margin-bottom:20px}.top{flex-wrap:wrap}.hero{min-height:235px}}
+@media(max-width:580px){.head{height:auto;flex-wrap:wrap;gap:8px;padding-top:13px}nav{order:3;width:100%;height:43px}.brand{font-size:19px}.top{margin:22px 0 15px}.top h1{width:100%;font-size:24px}.top .right{margin:0}.top button,.top select{padding:10px;font-size:14px}section,dialog{padding:19px 16px}.hero{padding:23px 18px}.hero .art{width:44%}.facts{gap:12px}.facts div+div{padding-left:12px}.item{font-size:13px}.fields{grid-template-columns:1fr}.chart{gap:1%}.col{font-size:10px}.flex{gap:7px}.toggle button{padding:6px 9px}.top{justify-content:space-between}.legend{font-size:13px}}
+.pill,.editBtn,.detail{background:#eaf6ef;color:#14654f;font-size:13px;border-radius:9px;padding:7px 11px}.detail{width:100%}.pill.danger{color:#ae423c;background:#fff0ed}summary{cursor:pointer;color:#14654f;font-weight:600}.entry{border-bottom:1px solid #ddd;padding:10px 0}.top{flex-wrap:wrap}.top button{padding:11px 14px}dialog{overflow-wrap:anywhere}@media(max-width:580px){.top button{font-size:13px;padding:10px 8px;gap:4px}.top h1{width:auto}.top select{margin-left:auto}.top button:last-child{flex:1}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.fields input{padding:10px 6px}.item .editBtn{padding:7px}.item{gap:6px}}@media(max-width:720px){nav{gap:16px;font-size:14px}.head{gap:8px}.head .brand{white-space:nowrap}}@media(max-width:380px){nav{gap:11px}}.jacket{display:grid;justify-items:center;gap:4px;flex:none;border:0;padding:2px;background:transparent;color:#166c56;font-size:11px}.jacket .book{width:48px;height:68px;object-fit:cover;box-shadow:0 2px 5px #17252124}.jacket:hover .book{outline:2px solid #278367}.coverDialog{width:min(460px,94%)}#picture{display:grid;place-items:center;background:#f1f4f1;border-radius:12px;margin:15px 0;overflow:hidden}#picture img{display:block;max-width:100%;max-height:49vh;object-fit:contain}#emptyCover{display:block;background:transparent;border:1px dashed #88ac9d;color:#1b6a53;width:100%;min-height:190px}#coverStatus{font-size:13px;margin:14px 0;color:#52655e}.coverDialog .muted{margin-top:6px}@media(max-width:580px){.jacket .book{width:40px;height:56px}.coverDialog button{padding:9px;font-size:14px}} .income{margin-bottom:20px;padding:22px 28px;background:linear-gradient(110deg,#fff 35%,#eef7f1);border-color:#d6e6dc}.income select{font-size:15px;font-weight:650;padding:5px 9px;color:#14604e}.income strong{display:block;color:#114f43;font-size:clamp(26px,3vw,36px);letter-spacing:-1.3px;margin-top:3px;overflow-wrap:anywhere}.split{gap:30px}.split b{font-size:19px}.income details{font-size:13px;margin-top:8px}.monthGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin:14px 0}.monthGrid button{flex-direction:column;gap:2px;padding:9px 4px;white-space:normal;overflow-wrap:anywhere}.monthGrid .selectedMonth{background:#d6eee4;border-color:#388971}.income summary{font-weight:500}@media(max-width:580px){.income{padding:16px;margin-bottom:14px}.split{gap:17px}.split b{font-size:15px}.monthGrid{grid-template-columns:repeat(2,minmax(0,1fr))}} nav svg,.top .shortText{display:none}
+@media(max-width:720px){
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+.head{height:62px;flex-wrap:nowrap;padding:0}
+nav{position:fixed;bottom:0;left:0;width:100%;height:auto;background:#fff;z-index:8;display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid #dde6e1;box-shadow:0 -3px 15px #193d3007;padding:4px 0 calc(5px + env(safe-area-inset-bottom))}
+nav svg{display:block;width:22px;height:22px}
+nav button,nav button.on{border:0;flex-direction:column;gap:4px;font-size:12px;height:57px;padding:2px 0}
+nav button.on{color:#106c56}
+nav .on svg{stroke-width:2.5}
+.toggle button{min-height:34px}
+.top{margin:16px 0;display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:9px}
+.top h1{grid-column:1/3;font-size:23px;white-space:nowrap}
+.top select,.top .right{margin-left:auto;min-height:40px}
+.top button{padding:9px 5px;min-height:44px;font-size:13px;gap:5px}
+.top button svg{width:16px}
+.top button:first-of-type{grid-column:1}
+.top:has(#ty){grid-template-columns:1fr auto}
+.top:has(#ty) h1{grid-column:1}
+.top:has(#ty) label{white-space:nowrap;font-size:13px}
+.top:has(#ty) button{grid-column:1/3}
+.hero{min-height:198px}
+.hero .art{max-width:156px}
+section:has(input[type=search])>.row:first-child{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
+input[type=search]{grid-column:1/3;width:100%}
+section:has(input[type=search])>.row button{font-size:13px;padding:9px 4px;min-height:44px;gap:4px}
+.item:has(.jacket){word-break:keep-all}
+.item .editBtn,.item .danger{min-height:40px;min-width:40px}
+.income details summary{padding:5px 0}
+dialog input,dialog select{font-size:16px}
+footer{padding:24px 12px}
+}
+@media(max-width:365px){
+.top button:last-child svg{display:none}
+.top button{font-size:12px}
+.top{gap:5px}
+.top:has(#ty) h1{font-size:20px}
+.top:has(#ty) select{padding:7px}
+.toggle button{padding:5px 7px}
+.brand{gap:5px;font-size:18px}
+}
+@media(max-width:720px){
+.income{padding:14px 17px}.income>.row>div:first-child{width:100%}.income>.row>div:first-child>.flex{flex-direction:row-reverse;justify-content:space-between}
+.income select{padding:5px 10px;font-size:13px}.income h2{font-size:16px}.income #annualTotal{font-size:29px;line-height:1.2;margin-top:0}
+.income .split{gap:9px 18px}.split br{display:none}.split small{margin-right:6px}.income .split b{font-size:14px}.income details{margin-top:6px}
+.hero{min-height:171px;padding:18px}.hero .art{max-width:141px}
+.grid{gap:14px}
+.chart{height:112px;margin:14px 0 18px;background-size:auto 38px}
+.chart .bar{height:calc(var(--amount)*90px)!important}.col{font-size:11px}
+nav button.on{background:linear-gradient(to bottom,#edf7f2,white);border-radius:14px}
+nav{padding-left:9px;padding-right:9px}
+}
+body{background:#f8f5ee;color:#273b33}
+header,nav,section,.toggle button.on{background-color:#fffefa}
+section{border-color:#e8e4d9;box-shadow:0 3px 9px #56432206}
+.hero{background:#164d40;color:#fffaf1}
+.income{background:repeating-linear-gradient(0deg,transparent 0 26px,#91806009 26px 27px),#fffdf6;border:1px solid #e7dfcc}
+.split small:before{content:'';display:inline-block;width:7px;height:7px;background:#438e75;border-radius:50%;margin:0 5px 2px 0}
+.split div:nth-child(2) small:before{background:#e2a45c}
+.income select{background:#f9f2e1;border-color:#efe6ce;color:#725028}
+.top button:not(.primary),.top select{background:#fffef9;border-color:#e4dfd2}
+.brand{font-family:'Noto Serif CJK KR',serif}
+.wordmark{display:flex;flex-direction:column;line-height:1.15;gap:3px}.brand .wordmark small{font:500 9px/1.25 "돋움",Dotum,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;letter-spacing:.1px;white-space:nowrap;color:var(--ink)}@media(max-width:365px){.brand .wordmark small{font-size:8.5px}} </style><meta name="theme-color" content="#0f3f49"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><script defer src="install.js?v=15"></script><link rel="stylesheet" href="palette.css?v=15">
+<header><div class=head><div class=brand><svg class="coinLogo" viewBox="215 1058 219 132" aria-hidden="true"><defs><clipPath id="coinEdge"><path d="M216 1100 Q248 1060 321 1062 Q395 1060 434 1096 L434 1190 H216Z"/></clipPath></defs><image clip-path="url(#coinEdge)" href="sparrow.png" width="1254" height="1254"/></svg><span class=wordmark>내 돈 현황<small>Made by. 초코참새</small></span></div><nav><button onclick="page(0)"><i data-lucide="layout-dashboard"></i>한눈에 보기</button><button onclick="page(1)"><i data-lucide="receipt-text"></i>정산 내역</button><button onclick="page(2)"><i data-lucide="calculator"></i>종소세 대조</button></nav><div class="right flex toggle"><button onclick="mode(true)">예시 보기</button><button onclick="mode(false)">내 정산</button></div></div></header><aside class="privacy"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><div><b>작가님의 개인정보와 수입은 관리자에게 전송되지 않아요.</b> 입력한 정산 내역은 이 기기의 현재 브라우저에만 저장되며, 관리자는 앱에서 열람할 수 없어요.<details><summary>저장 시 주의사항</summary>같은 브라우저를 쓰는 사람은 내역을 볼 수 있어요. 공용 기기는 피하고 브라우저 데이터를 지우기 전에 엑셀로 백업해 주세요.</details><details id="installGuide"><summary>앱 설치 · 안드로이드 · 아이폰</summary>
+ <button id="installApp" class="primary" hidden>내 돈 현황 설치</button>
+ <p><b>안드로이드</b> Chrome에서 이 페이지를 열고 우측 상단 ⋮ → 홈 화면에 추가 → 설치를 누르세요.</p>
+ <p><b>아이폰</b> Safari에서 공유 버튼 → 홈 화면에 추가 → 웹 앱으로 열기 → 추가를 선택하세요.</p><p><b>Mac</b> Chrome 주소창의 설치 아이콘이나 ⋮ → 전송, 저장, 공유 → 앱으로 페이지 설치를 선택하세요. macOS Sonoma 이상에서는 Safari → 파일 → Dock에 추가도 가능해요.</p>
+ <small>앱을 설치한 뒤 내역이 보이는지 먼저 확인하세요. 기기, 도메인, 브라우저가 달라지면 기록이 자동으로 옮겨지지 않아요. 사진 인식에는 인터넷 연결이 필요할 수 있어요.</small></details></div></aside>
+<main></main><dialog></dialog>
+
+<script src="xlsx.js"></script><script src="ocr/tesseract.min.js"></script><script src="app.js?v=15"></script></html>
