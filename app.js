@@ -1584,12 +1584,52 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     return lines.length?{name,lines}:null;
   }
+  // A payment schedule lists every store. Only the separate royalty sheets contain earnings.
+  function scheduledStatement(tables){
+    const schedule=tables.find(t=>t.rows.some(r=>r.map(cleanHeader).includes("작가지급일")&&r.map(cleanHeader).includes("사이트명")));
+    if(!schedule||tables.length<2)return null;
+    const {rows}=schedule;
+    const head=rows.findIndex(r=>r.map(cleanHeader).includes("작가지급일"));
+    const labels=rows[head].map(cleanHeader),dateCol=labels.indexOf("작가지급일"),siteCol=labels.indexOf("사이트명");
+    const dates=rows.slice(head+1).filter(r=>norm(r[siteCol])).map(r=>r[dateCol]);
+    const months=new Set(dates.map(parseMonth));
+    const m=months.size===1?parseMonth(dates[0]):"";
+    const source=labels.find(x=>x.endsWith("입금일"))?.replace(/입금일$/,"")||"";
+    const lines=[];
+    let gross=0,platformTotal=0;
+    for(const t of tables){
+      if(t===schedule)continue;
+      const i=t.rows.findIndex(r=>["사이트명","작품명","저자명","작가정산액"].every(k=>r.map(cleanHeader).includes(k)));
+      checkStatement(i>=0);
+      const h=t.rows[i].map(cleanHeader),amount=h.findIndex(x=>x.endsWith("입금액"));
+      checkStatement(amount>=0);
+      for(const r of t.rows.slice(i+1)){
+        const get=k=>r[h.indexOf(k)];
+        const share=get("작가정산액"),platformAmount=r[amount];
+        if(!share&&!platformAmount)continue;
+        checkStatement(Number.isFinite(share)&&share>=0&&Number.isFinite(platformAmount));
+        const t=norm(get("작품명")),pen=norm(get("저자명")),platform=platformName(get("사이트명"));
+        checkStatement(t&&pen&&platform);
+        const rounded=Math.round(gross);
+        gross+=share;platformTotal+=platformAmount;
+        lines.push({t,pen,platform,platformAmount,gross:Math.round(gross)-rounded});
+      }
+    }
+    const total=rows.find(r=>r.some(v=>cleanHeader(v)==="합계"));
+    const col=total?.findIndex(v=>cleanHeader(v)==="합계");
+    const final=rows.find(r=>r.some(v=>cleanHeader(v)==="총정산금액"));
+    const net=final?.[final.findIndex(v=>cleanHeader(v)==="총정산금액")+1];
+    checkStatement(total&&Number.isFinite(net)&&Math.abs(total[col+1]-platformTotal)<0.001&&Math.abs(total[col+2]-gross)<0.001);
+    return [{name:"작가 지급일 기준",summary:true,scheduled:true,m,source,
+      planned:dates.some(v=>/예정/.test(norm(v))),lines:settle(lines,Math.round(net),Math.round(gross))}];
+  }
   function unpack(book,f,sourceHint="",monthHint=""){
-    const parts=book.SheetNames.map((name,i)=>{
-      if(book.Workbook?.Sheets?.[i]?.Hidden)return null;
-      const a=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:"",range:0,blankrows:true});
-      return statementSheet(a,name,norm(f.name),sourceHint,monthHint);
+    const tables=book.SheetNames.map((name,i)=>book.Workbook?.Sheets?.[i]?.Hidden?null:{
+      name,rows:XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:"",range:0,blankrows:true})
     });
+    const scheduled=tables.every(Boolean)&&scheduledStatement(tables);
+    if(scheduled)return scheduled;
+    const parts=tables.map(t=>t&&statementSheet(t.rows,t.name,norm(f.name),sourceHint,monthHint));
     if(parts.some(x=>!x)){
       if(parts.some(x=>x?.summary))throw Error("상세 내역 중 인식하지 못한 시트가 있어요. 시트를 확인해 주세요.");
       return null;
@@ -1715,7 +1755,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       const parts=unpack(workbookFor(f,buf),f,w.source,w.monthHint);
       if(!parts)throw Error("양식이 바뀌었어요.");
       if(w.source)for(const p of parts)if(p.summary)p.source=w.source;
-      if(w.monthHint)for(const p of parts)if(!p.m)p.m=w.monthHint;
+      if(w.monthHint)for(const p of parts)if(!p.m||p.scheduled)p.m=w.monthHint;
       for(const p of parts)if(w.months[p.name])Object.assign(p,w.months[p.name]);
       if(!!parts[0].royalty!==!!w.royalty)throw Error("양식이 바뀌었어요.");
       const issue=saveAuto(w.royalty?royaltyRows(parts,f,w.defaults):flatten(parts,f,w.defaults),w,true);
@@ -1728,6 +1768,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function confirmSpreadsheet(f,handle){
     const parts=unpack(wb,f);
     const royalty=parts?.[0]?.royalty;
+    const schedule=parts?.[0]?.scheduled?parts[0]:null;
     const sources=new Set(parts?.flatMap(p=>p.summary?[p.source]:p.lines.map(r=>r.s)).filter(Boolean));
     let missing=parts?parts.some(p=>p.summary&&!p.m&&!p.royalty):false;
     if(!parts){
@@ -1759,7 +1800,9 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       <label>출판사 이름<input id=publisherName required placeholder="출판사 이름을 입력하세요" value="${esc(multi?"파일에 적힌 출판사별로 정리":publisher)}" ${multi?"readonly":""}></label>
       ${missing?`<label>입금월인가요? <small>(판매월이 아니라 입금월입니다)</small><input required type=month id=depositMonth></label>`:""}
       ${royalty?`<p class=hint id=paymentRule>판매월 다음 달을 입금월로 기록해요.</p><label id=delayChoice hidden>입금월인가요? <small>(판매월이 아니라 입금월입니다)</small><select id=paymentDelay><option value="">입금 시점 선택</option>${Array.from({length:13},(_,i)=>`<option value="${i}">${i?i+"개월 뒤":"표에 적힌 달"}</option>`).join("")}</select></label>`:""}
-      ${!missing&&!royalty?'<p class=hint>실제 입금일 기준으로 기록해 주세요.</p>':""}
+      ${schedule?.m?`<label>입금월 · 작가 지급일 기준<input required type=month id=depositMonth value="${esc(schedule.m)}"></label>
+      <small>${schedule.planned?"지급 예정월이에요. 실제 입금월이 다르면 수정해 주세요.":"정산서의 작가 지급일에서 읽었어요."} · ${schedule.lines.length}건 · 세후 ${won(sum(schedule.lines))}</small>`:""}
+      ${!missing&&!royalty&&!schedule?'<p class=hint>실제 입금일 기준으로 기록해 주세요.</p>':""}
       <button class=primary type=submit>확인</button>
     </form>`;
     const field=$("#publisherName");
@@ -1784,17 +1827,18 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         if(handle)alert("이 양식은 파일 연결을 지원하지 않아요. 열을 확인해 주세요.");
         sheet(source,date);return;
       }
+      const monthOverride=schedule?.m===date?"":date;
       if(royalty){
         showRoyalties(parsed,f,handle,source,source==="라돌체비타"?1:+$("#paymentDelay").value);
         return;
       }
       for(const p of parsed){
         if(source)p.source=source;
-        if(!p.m&&date)p.m=date;
+        if((p.scheduled||!p.m)&&date)p.m=date;
         for(const r of p.lines)if(source&&r.s)r.s=source;
       }
       if(parsed.some(p=>p.summary)||!replaceId&&!demo&&$("#autoRecord").checked)
-        showStatement(parsed,f,handle,source,date);
+        showStatement(parsed,f,handle,source,monthOverride);
       else sheet(source,date);
     };
   }
