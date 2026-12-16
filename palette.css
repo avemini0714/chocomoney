@@ -271,3 +271,11 @@ dialog.bookViewer{width:min(1100px,96%);max-height:94dvh;overflow:auto}
 #noticeForm>button{width:100%}
 #noticeForm input{font-variant-numeric:tabular-nums}
 #noticeForm [role=status]{font-weight:700;color:var(--ink)}
+#quickForm{margin:12px 0}
+.quickRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.quickRow label{margin:0;min-width:0}
+.quickRow small{grid-column:1/-1;color:var(--ink)}
+.quickRow input{width:100%;min-width:0}
+#quickForm .primary{width:100%}
+#quickForm [role=status]{color:var(--accent)}
+@media(max-width:600px){.quickRow{grid-template-columns:minmax(0,1fr)}}
