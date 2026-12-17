@@ -79,10 +79,10 @@
     };
   }
   function loadApp(){
-    const script=document.createElement("script");script.src="backup.js?v=33";
+    const script=document.createElement("script");script.src="backup.js?v=34";
     script.onload=()=>{
-      const app=document.createElement("script");app.src="app.js?v=33";document.body.append(app);
-      const sync=document.createElement("script");sync.src="sync.js?v=33";
+      const app=document.createElement("script");app.src="app.js?v=34";document.body.append(app);
+      const sync=document.createElement("script");sync.src="sync.js?v=34";
       sync.onload=()=>startSync((path,body,method)=>{
         if(!session||root.classList.contains("locked"))throw Error();
         return api("/rest/v1/cm_vault"+path,body,session.access_token,method);

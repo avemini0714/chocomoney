@@ -1323,17 +1323,22 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
   function splitWork(r,groups){
     if(!r.quick)return r.t==="정산 합계"?[]:[r];
     // Old records combined every category. New imports retain their original group even after edits.
+    const original=r.editSource||r;
     const candidates=groups.map(g=>{
       if(!r.sourceKind||!g.works)return g;
       const works=g.works.filter(v=>kindOf(v)===r.sourceKind);
       return {...g,works,n:sum(works)};
-    }).filter(g=>g.n===r.n);
-    const exact=candidates.filter(g=>g.m===r.m&&g.s===r.s);
-    const sameMonth=candidates.filter(g=>g.m===r.m);
+    }).filter(g=>g.n===original.n);
+    const exact=candidates.filter(g=>g.m===original.m&&g.s===original.s);
+    const sameMonth=candidates.filter(g=>g.m===original.m);
     const match=exact.length===1?exact[0]:sameMonth.length===1?sameMonth[0]:candidates.length===1?candidates[0]:null;
     const guide=r.guide||match?.guide;
     const parts=guide?guideShares(guide):match?.works;
-    if(!parts?.length||sum(parts)!==r.n||parts.some(v=>!norm(v.t)||/^(합계|총계|소계|정산합계)$/.test(cleanHeader(v.t))))return [];
+    if(!parts?.length||parts.some(v=>!norm(v.t)||/^(합계|총계|소계|정산합계)$/.test(cleanHeader(v.t))))return [];
+    if(sum(parts)!==r.n){
+      if(!r.editSource||new Set(parts.map(v=>norm(v.t))).size!==1)return [];
+      return [{...r,t:norm(parts[0].t)}];
+    }
     return parts.map(v=>({...v,t:norm(v.t),s:r.s,m:r.m,kind:classified(r.kind)?r.kind:v.kind,pen:r.pen}));
   }
   async function workPanel(projected,selected){
@@ -1410,7 +1415,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     }
     const displayMonth = month || current;
     const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b id=monthlyWorks>${a.length?"…":"0편"}</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
-    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><button class=plain onclick="page(0,true);document.getElementById('workPanel')?.scrollIntoView()">작품별 수입 보기</button><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
+    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button>${!demo&&all.length?'<button class="editBtn manageNotes" onclick="manageNotes()">등록한 정산서 수정</button>':""}</div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><button class=plain onclick="page(0,true);document.getElementById('workPanel')?.scrollIntoView()">작품별 수입 보기</button><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
 <section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section id=workPanel><h2>작품별 수입</h2><small>저장된 정산서를 읽고 있어요…</small></section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
@@ -1428,12 +1433,76 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     filtered = rows().filter(matchesPen).filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r),...(r.guide?.works||[]).map(w=>w.title),...(r.guide?.platforms||[]).map(p=>p.name)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
     $("#result").innerHTML = `<p class=hint>${filtered.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(filtered))}</p>${!demo&&filtered.length?'<button onclick="assignPen()">검색 결과 필명 변경</button>':""}` + records(filtered) + (demo ? "" : batchList());
   }
+  function manageNotes(){
+    if(demo)return;
+    const groups=new Map();
+    for(const r of data.filter(matchesPen)){
+      if(!groups.has(r.id))groups.set(r.id,[]);
+      groups.get(r.id).push(r);
+    }
+    const files=[...groups.values()].reverse();
+    dlg.innerHTML=title("등록한 정산서 수정")+`<p class=hint>원본 파일은 그대로 두고 저장한 내역을 수정해요. ${scoped()?"현재 선택한 필명의 내역만 표시해요.":""}</p>
+      <input id=noteFilter type=search aria-label="정산서 찾기" placeholder="파일명, 출판사, 필명 또는 입금월 검색">
+      <div id=noteFiles></div>`;
+    const show=()=>{
+      const q=norm($("#noteFilter").value).toLowerCase();
+      $("#noteFiles").innerHTML=files.map((a,i)=>{
+        if(!a.some(r=>[r.f,r.s,r.m,r.pen,r.t,kindOf(r)].some(v=>norm(v).toLowerCase().includes(q))))return "";
+        const months=[...new Set(a.map(r=>r.m))].sort();
+        const range=months.length>1?months[0]+" ~ "+months.at(-1):months[0];
+        return `<div class="item noteFile"><b>${esc(a[0].f)}</b>
+          <small>${esc([...new Set(a.map(r=>r.s))].join(", "))} · ${esc(range)} · ${a.length}건</small>
+          <div class="row wrap"><strong>${won(sum(a))}</strong><button class=editBtn data-file="${i}">정산서 수정</button></div></div>`;
+      }).join("")||"<p>검색 결과가 없어요.</p>";
+    };
+    $("#noteFilter").oninput=show;
+    $("#noteFiles").onclick=e=>{
+      const button=e.target.closest("[data-file]");
+      if(button)editNotes(files[+button.dataset.file]);
+    };
+    show();dlg.showModal();icons();
+  }
+  function editNotes(list){
+    if(!list.length||demo)return;
+    const first=data.indexOf(list[0]);
+    if(list.length===1){editRow(first);return}
+    file=null;replaceId=null;
+    dlg.innerHTML=title("정산서 수정")+`<div class=noteFile><b>${esc(list[0].f)}</b><small>${list.length}건 · 원본은 변경되지 않아요.</small></div><div id=noteEditor></div>`;
+    if(list.every(r=>r.quick)){
+      quickForm($("#noteEditor"),list,null,first);
+    }else{
+      $("#noteEditor").innerHTML=`<form id=batchKind><label>작품 분야 · ${list.length}건 전체 적용<select required>${categoryOptions("",true)}</select></label>
+        <button type=submit>분야 일괄 수정</button></form><p class=hint>작품명, 입금월, 금액은 해당 내역의 수정을 눌러 변경하세요.</p>`+records(list);
+      $("#batchKind").onsubmit=e=>{
+        e.preventDefault();
+        const kind=$("#batchKind select").value;
+        if(classified(kind)&&confirm(list.length+"건의 분야를 "+kind+"으로 변경할까요?"))
+          saveEdits(list,list.map(r=>({...r,kind})));
+      };
+    }
+    dlg.showModal();dlg.scrollTop=0;icons();
+  }
+  function saveEdits(before,after){
+    if(!unchanged()||before.some(r=>!data.includes(r)))return alert("다른 창에서 자료가 변경됐어요. 새로고침 후 다시 수정해 주세요.");
+    const updates=new Map();
+    before.forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(after[i]))updates.set(r,after[i])});
+    if(!updates.size){dlg.close();return}
+    const previous=data;
+    if(!persist(previous.map(r=>updates.get(r)||r)))return;
+    undoImport={before:previous,after:data};
+    const paused=linked&&before.some(r=>r.id===linked.id);
+    if(paused)linked=null;
+    if(scoped()&&after.some(r=>!matchesPen(r)))pen=null;
+    dlg.close();tab=1;find=month="";
+    render();
+    importNotice(updates.size+"건 수정 완료 · 원본은 그대로 보관했어요."+(paused?" 수정한 내역을 보호하기 위해 파일 연결을 해제했어요.":""));
+  }
   function batchList() {
     let ids = [...new Set(filtered.map((r) => r.id))].reverse();
     return '<h2 style="margin:28px 0 8px">가져온 자료</h2><small>교체하면 선택한 파일로 가져온 모든 달의 내역이 바뀝니다. 한 건만 바꾸려면 위에서 수정을 누르세요.</small>' + ids.map((id) => {
       let a = data.filter((r) => r.id === id);
       if(scoped()&&new Set(a.map(penOf)).size>1)return '<p class=hint>여러 필명이 섞인 파일은 ‘전체 필명’에서 교체할 수 있어요.</p>';
-      return `<div class="row item wrap"><div style="overflow-wrap:anywhere;max-width:100%"><b>${esc(a[0].f)}</b><br><small>${esc([...new Set(a.map((r) => r.m + " " + r.s))].join(", "))} \xB7 ${a.length}건 \xB7 ${won(sum(a))}</small></div><button onclick="upload('${id}')">수정본으로 교체</button></div>`;
+      return `<div class="row item wrap"><div style="overflow-wrap:anywhere;max-width:100%"><b>${esc(a[0].f)}</b><br><small>${esc([...new Set(a.map((r) => r.m + " " + r.s))].join(", "))} \xB7 ${a.length}건 \xB7 ${won(sum(a))}</small></div><button class=editBtn onclick="editNoteGroup(${data.indexOf(a[0])})">정산서 수정</button><button onclick="upload('${id}')">수정본으로 교체</button></div>`;
     }).join("");
   }
   const dateNotice='<aside class="hint dateNotice"><b>실제 입금일 기준으로 저장해 주세요.</b><br>정산서를 받은 날이나 정산서에 적힌 정산일과 다를 수 있어요. 4월에 정산서를 받고 5월에 입금됐다면 5월로 저장하세요. 아직 받지 못한 이월금은 이월로 기록하고 입금 후 확인해 주세요.</aside>';
@@ -1595,15 +1664,17 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function quickForm(container,groups,sourceFile=null,edit=-1){
     if(!groups.length)groups=[{}];
     const editing=edit>=0,old=editing?data[edit]:null;
-    const required=isSheet(sourceFile||old?.f);
+    const required=!editing&&isSheet(sourceFile);
     const fallback=required&&!editing?previousKind():kinds[0];
     const selected=groups.map(g=>classified(g.kind)?g.kind:fallback);
-    const many=required&&groups.length>1;
+    const many=(editing||required)&&groups.length>1;
     const same=new Set(selected).size===1;
     container.innerHTML=`<form id=quickForm>
+      ${editing?`<p class=hint>입금월과 금액을 확인하세요. 금액을 수정하면 원천세를 3.3%로 다시 추정해요. 여러 작품의 합계만 바꾸면 작품별로 나눌 수 없어 미분류로 표시돼요.</p>`:""}
       ${many?`<label class=kindAll>작품 분야 · 전체 적용<select id=kindAll>${categoryOptions(same?selected[0]:"",true)}</select></label>
       <small>${same?"여러 달의 분야를 한 번에 선택하거나 각 내역에서 바꿀 수 있어요.":"분야가 섞여 있어요. 아래 항목을 확인하세요. 전체 적용을 고르면 모든 항목이 바뀌어요."}</small>`:""}
       ${groups.map((g,i)=>`<div class=quickRow>
+      ${editing?`<small>${esc(g.m)} · ${esc(g.s)} · ${won(g.n)}</small><label>필명<input name=pen value="${esc(penOf(g))}" placeholder="필명 미지정"></label>`:""}
       <label>작품 분야${required?" · 필수":""}<select name=kind ${required?"required":""}>${categoryOptions(selected[i],required)}</select></label>
       <label>출판사<input name=s required value="${esc(g.s)}" placeholder="출판사 이름"></label>
       <label>입금월<input name=m type=month required value="${esc(g.m)}"></label>
@@ -1614,17 +1685,27 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       </div>`).join("")}
       ${groups.some(g=>g.mixed)?"<small>여러 필명이 포함된 합계는 필명 미지정으로 저장돼요. 필명별로 나누려면 추가 설정에서 상세 입력을 선택해 주세요.</small>":""}
       <small>${groups.some(g=>g.planned)?"지급 예정월을 표시했어요. ":""}판매월이 아닌 실제 입금월을 확인해 주세요. 역산액은 실제 신고액과 다를 수 있어요.</small>
-      <p role=status></p><button class=primary type=submit>확인</button></form>`;
+      <div class="saveNotes"><p role=status></p><button class=primary type=submit>${editing?"수정 저장":"확인"}</button></div></form>`;
     const form=$("#quickForm"),btn=form.querySelector("button"),msg=form.querySelector("[role=status]");
     const items=[...form.querySelectorAll(".quickRow")];
     const read=()=>items.map((el,i)=>{
       const get=k=>el.querySelector("[name="+k+"]").value.trim();
       const g=groups[i],s=get("s"),m=get("m"),n=Number(get("n").replaceAll(",",""));
       const valid=/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(get("n"))&&Number.isSafeInteger(n);
-      const v=n===g.n&&!g.estimated?netTax(n,g.gross,g.tax):netTax(n);
+      const base=g.editSource||g;
+      const v=n===base.n&&!base.estimated?netTax(n,base.gross,base.tax):netTax(n);
       el.querySelector(".quickCalc").textContent=valid?taxText(v):"실수령액에서 원천세 3.3%를 역산해요.";
       const kind=get("kind");
       if(!valid||!s||!m||(required&&!classified(kind)))return null;
+      if(editing){
+        if(s===g.s&&m===g.m&&n===g.n&&kind===kindOf(g)&&get("pen")===penOf(g))return g;
+        const next={...g,s,m,n,kind,pen:get("pen")};
+        if(!g.editSource&&g.original&&(n!==g.n||s!==g.s||m!==g.m)){
+          next.editSource={s:g.s,m:g.m,n:g.n,gross:g.gross,tax:g.tax,estimated:g.estimated};
+        }
+        if(n!==g.n)Object.assign(next,v);
+        return next;
+      }
       return {...old,s,m,n,...v,guide:g.guide,quick:true,t:"정산 합계",f:sourceFile?.name||old?.f||"직접 입력",
         pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind,sourceKind:g.sourceKind,isNet:true};
     });
@@ -1644,19 +1725,32 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       e.preventDefault();
       const list=read();
       if(btn.disabled||list.some(x=>!x))return;
-      const before=data,id=old?.id||replaceId||makeId();
+      if(editing){
+        const signature=r=>JSON.stringify([r.s,r.m,r.n,penOf(r),r.sourceKind,r.f]);
+        const other=new Set(data.filter(r=>r.quick&&!groups.includes(r)).map(signature));
+        const seen=new Set();
+        for(const [i,r] of list.entries()){
+          const sig=signature(r);
+          if((other.has(sig)||seen.has(sig))&&sig!==signature(groups[i])){
+            msg.textContent="같은 파일에 중복되는 정산이 있어요. 입금월과 금액을 확인하세요.";return;
+          }
+          seen.add(sig);
+        }
+        return saveEdits(groups,list);
+      }
+      const before=data,id=replaceId||makeId();
       if(new Set(list.map(r=>JSON.stringify([r.s,r.m,r.n,r.pen,r.sourceKind]))).size!==list.length){
         msg.textContent="출판사와 입금월, 금액, 원본 분야가 같은 행이 있어요. 확인해 주세요.";return;
       }
-      const keep=data.filter((r,j)=>editing?j!==edit:r.id!==replaceId);
+      const keep=data.filter(r=>r.id!==replaceId);
       const fresh=list.filter(r=>!keep.some(x=>x.quick&&x.s===r.s&&x.m===r.m&&x.n===r.n&&x.pen===r.pen&&x.f===r.f&&(!x.sourceKind||!r.sourceKind||x.sourceKind===r.sourceKind)));
       if(!fresh.length){msg.textContent="이미 저장된 내역이에요.";return}
-      if(replaceId&&!editing&&!confirm("선택한 자료의 모든 내역과 원본을 교체할까요?"))return;
+      if(replaceId&&!confirm("선택한 자료의 모든 내역과 원본을 교체할까요?"))return;
       if(sourceFile&&!replaceId&&keep.some(r=>r.f===sourceFile.name&&fresh.some(x=>x.s===r.s&&x.m===r.m))){
         msg.textContent="같은 파일과 입금월이 있어요. 정산 내역에서 수정본으로 교체해 주세요.";return;
       }
       btn.disabled=true;
-      let original=old?.original;
+      let original;
       if(sourceFile){
         original=makeId();
         try{await archive("put",original,sourceFile)}
@@ -1667,7 +1761,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       }
       const next=fresh.map(r=>({...r,id,original}));
       if(!persist([...keep,...next])){discardOriginal(original);btn.disabled=false;return}
-      if(!editing&&!replaceId)undoImport={before,after:data};
+      if(!replaceId)undoImport={before,after:data};
       dlg.close();demo=false;tab=1;find=month="";
       if(scoped()&&next.some(r=>!matchesPen(r)))pen=null;
       render();
@@ -1678,7 +1772,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function editRow(i,detail=false) {
     if(!detail&&(i<0||!demo&&data[i]?.quick)){
       file=null;replaceId=null;
-      dlg.innerHTML=title(i<0?"직접 입력":"정산 수정")+'<div id=quickBody></div>'+(i<0?'<button class=plain id=moreFields>작품별 상세 입력</button>':"");
+      dlg.innerHTML=title(i<0?"직접 입력":"정산서 수정")+(i>=0?`<div class=noteFile><b>${esc(data[i].f)}</b><small>이 내역만 수정해요. 원본 파일은 변경되지 않아요.</small></div>`:"")+'<div id=quickBody></div>'+(i<0?'<button class=plain id=moreFields>작품별 상세 입력</button>':"");
       quickForm($("#quickBody"),[i<0?{m:current}:data[i]],null,i);
       if(i<0)$("#moreFields").onclick=()=>editRow(-1,true);
       dlg.showModal();icons();return;
@@ -1717,6 +1811,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         return;
       }
       v.pen=v.pen.trim();
+      if(i>=0)return saveEdits([r],[{...r,...v}]);
       let a = data.slice();
       a[i < 0 ? a.length : i] = { ...r, ...v };
       if (persist(a)) {
@@ -2702,7 +2797,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       render();
     }
   }
-  Object.assign(window, { editRow, upload, loadFile, sheet, mapping, line, review, commit, search, template: () => write(sample.filter((r) => r.m === current).slice(0, 4), "연습용 정산서"), saveFile: () => write(filtered, "정산 내역"), mode: (x) => {
+  Object.assign(window, { manageNotes, editNoteGroup:i=>editNotes(data.filter(r=>r.id===data[i].id&&matchesPen(r))), editRow, upload, loadFile, sheet, mapping, line, review, commit, search, template: () => write(sample.filter((r) => r.m === current).slice(0, 4), "연습용 정산서"), saveFile: () => write(filtered, "정산 내역"), mode: (x) => {
     demo = x; pen=null;
     month = find = "";
     render();
