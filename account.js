@@ -9,7 +9,8 @@
   const recovery=fragment.get("type")==="recovery"?fragment.get("access_token"):null;
   const adminPage=new URLSearchParams(location.search).has("admin");
   if(fragment.has("access_token")||fragment.has("error"))history.replaceState(null,"",location.pathname+location.search);
-  let session=JSON.parse(sessionStorage.getItem(sessionName)||"null");
+  let session=null;
+  try{session=JSON.parse(sessionStorage.getItem(sessionName)||"null")}catch{}
   let user=null;
   async function api(path,body,token,method="POST"){
     const headers={apikey,"Content-Type":"application/json"};
@@ -23,7 +24,8 @@
   function forget(){sessionStorage.removeItem(sessionName);session=null}
   async function logout(){
     const token=session?.access_token;
-    forget();
+    lock();
+    localStorage.setItem("chocomoney.logout."+user.id,String(Date.now()));
     if(token)await api("/auth/v1/logout?scope=local",null,token).catch(()=>{});
     location.replace("./");
   }
@@ -32,7 +34,7 @@
     const dialog=document.createElement("dialog");
     dialog.className="backupDialog";
     dialog.innerHTML=`<div class=row><h2>${titles[mode]}</h2><button class=plain>닫기</button></div>
-      <p class=hint>${mode==="admin"?"요청한 작가의 가입 이메일로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요.":mode==="request"||mode==="reset"?"현재는 프로젝트 팀 이메일로만 발송돼요. 로그인 비밀번호만 바뀌어요. 암호화 백업을 열려면 해당 백업의 비밀번호나 개인 복구 키가 필요해요.":"지금은 Supabase 프로젝트 팀 이메일로만 가입·복구 메일을 받을 수 있어요. 로그인하면 이 브라우저의 계정별 기록을 열어요. 비회원 내역은 로그아웃하면 다시 보이며, 자동 동기화되지 않아요."}</p>
+      <p class=hint>${mode==="admin"?"요청한 작가의 가입 이메일로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요.":mode==="request"||mode==="reset"?"현재는 프로젝트 팀 이메일로만 발송돼요. 로그인 비밀번호만 바뀌어요. 암호화 백업을 열려면 해당 백업의 비밀번호나 개인 복구 키가 필요해요.":"지금은 Supabase 프로젝트 팀 이메일로만 가입·복구 메일을 받을 수 있어요. 로그인하면 이 브라우저의 계정별 기록을 열어요. 예전 비회원 내역은 로그인 후 직접 가져올 수 있어요. 다른 기기와 자동 동기화되지 않아요."}</p>
       <form>
       ${mode!=="reset"?'<label>이메일<input type=email required name=email autocomplete=email></label>':""}
       ${["login","signup","reset"].includes(mode)?`<label>비밀번호<input required name=pass type=password autocomplete="${mode==="login"?"current-password":"new-password"}" ${mode==="login"?"":'minlength=12 placeholder="12자 이상"'}></label>`:""}
@@ -76,27 +78,57 @@
     };
   }
   function loadApp(){
-    const script=document.createElement("script");script.src="backup.js?v=28";
+    const script=document.createElement("script");script.src="backup.js?v=29";
     script.onload=()=>{
-      const app=document.createElement("script");app.src="app.js?v=28";document.body.append(app);
+      const app=document.createElement("script");app.src="app.js?v=29";document.body.append(app);
     };
     document.body.append(script);
   }
+  const root=document.documentElement;
+  function lock(){
+    root.classList.add("locked");
+    document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+    document.querySelector("main").replaceChildren();
+    forget();
+  }
+  function expire(){
+    lock();
+    location.replace("./");
+  }
   async function start(){
-    if(session){
-      try{user=await api("/auth/v1/user",null,session.access_token,"GET")}
-      catch{forget();$("accountState").textContent="계정 연결을 확인할 수 없어 비회원 기록을 표시해요."}
+    const welcome=$("welcome").querySelector("section");
+    welcome.prepend($("bird").content.cloneNode(true));
+    const button=$("loginOpen");
+    if(session&&!recovery){
+      $("loginPrompt").textContent="로그인 상태를 확인하고 있어요.";
+      try{
+        if(!session.access_token||!Number.isFinite(session.expires_at)||session.expires_at*1000<=Date.now())throw Error();
+        const result=await api("/auth/v1/user",null,session.access_token,"GET");
+        if(!result?.id||!result.email_confirmed_at||session.expires_at*1000<=Date.now())throw Error();
+        user=result;
+      }catch{
+        forget();
+        $("loginPrompt").textContent="로그인 상태를 확인할 수 없어요. 다시 로그인해 주세요.";
+      }
     }
-    window.moneyScope=user?"account."+user.id+".":"";
+    button.disabled=false;
+    button.onclick=()=>open();
     const login=$("accountButton");
-    login.textContent=user?"로그아웃":"로그인";
-    login.onclick=user?logout:()=>open();
     if(user){
+      window.moneyScope="account."+user.id+".";
+      login.textContent="로그아웃";
+      login.onclick=logout;
       $("accountState").textContent=user.email+" · 이 기기의 계정 기록";
-      const remaining=session.expires_at*1000-Date.now();
-      if(remaining>0)setTimeout(()=>{forget();location.reload()},remaining);
+      const expires=session.expires_at*1000;
+      setTimeout(expire,expires-Date.now());
+      window.addEventListener("storage",e=>{if(e.key==="chocomoney.logout."+user.id)expire()});
+      window.addEventListener("pagehide",()=>root.classList.add("locked"));
+      window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()>=expires)expire()});
+      welcome.replaceChildren();
+      root.classList.remove("locked");
+      loadApp();
     }
-    loadApp();
     if(recovery){open("reset");return}
     if(fragment.has("error")){open("request","인증 링크가 만료되었거나 유효하지 않아요.");return}
     if(fragment.get("type")==="signup"&&!user){open("login","이메일 인증을 마쳤어요.");return}

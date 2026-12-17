@@ -1,5 +1,5 @@
-const cacheName='chocomoney-public-v28';
-const assets=['./','palette.css?v=28','app.js?v=28','backup.js?v=28','account.js?v=28','install.js?v=15','manifest.webmanifest','xlsx.js','ocr/tesseract.min.js','sparrow.png','santa.png','dots.svg','village.png?v=12','flurries.svg','icon-192.png','icon-512.png','icon-180.png'];
+const cacheName='chocomoney-public-v29';
+const assets=['./','palette.css?v=29','app.js?v=29','backup.js?v=29','account.js?v=29','install.js?v=15','manifest.webmanifest','xlsx.js','ocr/tesseract.min.js','sparrow.png','santa.png','dots.svg','village.png?v=12','flurries.svg','icon-192.png','icon-512.png','icon-180.png'];
 const local=new Set(assets.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(assets))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

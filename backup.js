@@ -93,6 +93,15 @@ const moneyStore = (() => {
         check(r[k]==null||Number.isFinite(r[k]));
       for(const k of ["sales","rate","remaining"])check(r[k]==null||Number.isFinite(Number(r[k])));
       for(const k of ["pen","platform","kind","method","royaltyMonth","royaltyNote"])check(r[k]==null||string(r[k]));
+      if(r.guide!=null){
+        const g=r.guide;
+        const platform=p=>string(p.name)&&[p.sales,p.amount,p.hits,p.royalty].every(Number.isFinite);
+        check(string(g.sale)&&string(g.due)&&[g.net,g.gross,g.tax,g.royalty,g.deducted].every(Number.isFinite));
+        check(Array.isArray(g.platforms)&&g.platforms.every(platform));
+        check(Array.isArray(g.works)&&g.works.every(w=>string(w.title)&&string(w.pen)&&Array.isArray(w.entries)&&w.entries.every(platform)));
+        check(Array.isArray(g.advances)&&g.advances.every(v=>string(v.title)&&string(v.status)&&
+          [v.previous,v.deducted,v.paid,v.cumulative,v.remaining].every(x=>x==null||Number.isFinite(x))));
+      }
       if(r.original){check(id(r.original));refs.add(r.original)}
     }
     for(const [s,n] of [...rules,...bank])check(string(s)&&integer(n));
@@ -175,17 +184,19 @@ const moneyStore = (() => {
     check(pos===file.size);
     return {manifest,counts,contents};
   }
-  async function restore(result,before){
+  async function restore(result,before,claim=null){
     const next="cm."+crypto.randomUUID()+".";
     const {settings}=result.manifest;
     try{
       for(let i=0;i<2;i++)await entries(next,i,result.contents[i]);
       active();check(JSON.stringify(snapshot(prefix))===JSON.stringify(before));
       for(const [k,v] of settings)localStorage.setItem(next+k,v);
-      localStorage.setItem(pointer,next);
+      claim?.();
+      try{localStorage.setItem(pointer,next)}
+      catch(error){if(claim)localStorage.removeItem(claimed);throw error}
     }catch(e){removeDataset(next,settings);throw e}
     removeDataset(prefix,before);
-    try{sessionStorage.setItem("chocomoney.restored","yes")}catch{}
+    try{sessionStorage.setItem("chocomoney.restored",claim?"guest":"yes")}catch{}
     location.reload();
   }
   window.addEventListener("storage",e=>{if(e.key===pointer)location.reload()});
@@ -290,12 +301,73 @@ const moneyStore = (() => {
     $("importTab").onclick=()=>show(true);
     show(false);modal.showModal();
   }
+  const legacyPointer="chocomoney.active",claimed="chocomoney.guestImported";
+  const legacyBase=()=>localStorage.getItem(legacyPointer)||"";
+  async function importGuest(){
+    const base=legacyBase(),before=snapshot(prefix),guest=snapshot(base);
+    const merged=new Map(before);
+    for(const [k,v] of guest){
+      if(!merged.has(k)){merged.set(k,v);continue}
+      if(!keys.includes(k))continue;
+      const existing=JSON.parse(merged.get(k)),incoming=JSON.parse(v);
+      const key=r=>JSON.stringify(k===keys[0]?r:k===keys[2]?[r.s,r.cut,r.signature]:k===keys[3]?[r.year,r.payer,r.side,r.type]:r[0]);
+      const taken=new Set(existing.map(key));
+      merged.set(k,JSON.stringify(existing.concat(incoming.filter(r=>!taken.has(key(r))))));
+    }
+    const refs=new Set(JSON.parse(merged.get(keys[0])||"[]").map(r=>r.original).filter(Boolean));
+    const contents=[[],[]],manifest={settings:[...merged],files:[],date:Date.now()};
+    for(let store=0;store<2;store++){
+      const values=new Map(await entries(prefix,store));
+      for(const [id,blob] of await entries(base,store)){
+        if(!values.has(id))values.set(id,blob);
+      }
+      for(const [id,b] of values){
+        if(!store&&!refs.has(id))continue;
+        contents[store].push([id,b]);
+        manifest.files.push({store,id,size:b.size,name:b.name||"",type:b.type});
+      }
+    }
+    validate(manifest);
+    await restore({manifest,contents},before,()=>{
+      check(!localStorage.getItem(claimed)&&legacyBase()===base&&JSON.stringify(snapshot(base))===JSON.stringify(guest));
+      check(!document.documentElement.classList.contains("locked"));
+      localStorage.setItem(claimed,scope);
+    });
+  }
+  if(scope&&!localStorage.getItem(claimed)&&keys.some(k=>localStorage.getItem(legacyBase()+k)?.length>2)){
+    const button=document.createElement("button");
+    button.textContent="비회원 자료 가져오기";button.id="guestImport";
+    $("backupOpen").after(button);
+    button.onclick=()=>{
+      const modal=document.createElement("dialog");
+      modal.className="backupDialog";
+      modal.innerHTML=`<div class=row><h2>비회원 자료 가져오기</h2><button class=plain>닫기</button></div>
+        <p>이 브라우저에 로그인 없이 저장했던 자료 전체를 현재 계정의 기기 내 기록에 추가해요. 한 계정에서 한 번만 가져올 수 있어요.</p>
+        <p class=hint>공용 기기이거나 다른 사람의 자료가 섞였다면 진행하지 마세요. 같은 설정이나 표지가 있으면 현재 계정 것을 유지해요. 별도로 등록했던 정산은 중복될 수 있어요.</p>
+        <label class=checkLine><input type=checkbox>모두 제 자료이며 현재 계정으로 가져올게요.</label>
+        <button class=primary disabled>가져오기</button><p role=status></p>`;
+      const box=modal.querySelector("input"),run=modal.querySelector(".primary");
+      modal.querySelector("button").onclick=()=>modal.close();
+      modal.onclose=()=>modal.remove();
+      box.onchange=()=>run.disabled=!box.checked;
+      run.onclick=async()=>{
+        if(!box.checked||run.disabled)return;
+        box.disabled=run.disabled=true;
+        modal.querySelector("[role=status]").textContent="자료를 옮기고 있어요.";
+        try{await importGuest()}catch{
+          modal.querySelector("[role=status]").textContent="가져오지 못했어요. 원본 파일과 저장 공간을 확인한 뒤 새로고침해 주세요.";
+        }
+      };
+      document.body.append(modal);modal.showModal();
+    };
+  }
   $("backupOpen").onclick=openBackup;
   if(sessionStorage.getItem("chocomoney.restored")){
+    const guest=sessionStorage.getItem("chocomoney.restored")==="guest";
     sessionStorage.removeItem("chocomoney.restored");
     const message=document.createElement("p");
     message.setAttribute("role","status");
-    message.textContent="백업을 복원했어요. 정산 내역에서 원본을 확인하세요.";
+    message.textContent=guest?"비회원 자료를 가져왔어요. 정산 내역을 확인하세요.":"백업을 복원했어요. 정산 내역에서 원본을 확인하세요.";
     $("backupOpen").after(message);
   }
   return {prefix};

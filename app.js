@@ -310,29 +310,7 @@
   var titles = ["달빛을 걷는 시간", "여름의 끝에서", "마지막 도서관", "오늘도 고양이와"];
   var sources = ["리디", "카카오페이지", "네이버 시리즈", "교보문고"];
   var sample = [135, 177, 154, 216, 193, 254].flatMap((a, i) => [102, 76, 48, 28].map((b, j) => ({ m: offset(current, i - 5), t: titles[j], platform:sources[j],s:["달빛출판사","구름스튜디오","달빛출판사","구름스튜디오"][j], n: Math.round(a * b / 254 * 100) * 100, f: "예시 정산서.xlsx" })));
-  var art = `<div class="art sparrow" role="img" aria-label="티끌모아 태산, 산타 모자를 쓰고 동전을 모으는 초코참새">
-<img src="santa.png" alt="">
-<svg class="gather" viewBox="0 0 1254 1254" aria-hidden="true">
-<defs>
-<image id="winterBird" href="santa.png" width="1254" height="1254"/>
-<clipPath id="bodyCut"><path d="M0 275H490L590 195V0H1254V1254H0V806H392L400 787L422 760L458 655L515 580L465 521L396 550H0Z"/></clipPath>
-<clipPath id="tipCut"><path d="M155 713L153 630L352 515L392 561Q493 566 488 683L469 727L424 758L401 789L376 808L324 800L309 777L266 774L255 736L204 752L175 744Z"/></clipPath>
-<clipPath id="goldCut"><path d="M215 1095Q257 1058 330 1062Q398 1060 432 1094V1190H215Z"/></clipPath>
-<clipPath id="shineCut"><path d="M28 544H152V710L68 732H28Z"/></clipPath>
-<linearGradient id="feathers"><stop stop-color="#a75e3a"/><stop offset="1" stop-color="#d69363"/></linearGradient>
-</defs>
-<path fill="url(#feathers)" d="M486 508Q377 596 401 812L530 804L519 567Z"/><path fill="none" stroke="#50230d" stroke-width="14" d="M464 542Q377 596 401 812"/>
-<use href="#winterBird" clip-path="url(#bodyCut)"/>
-<ellipse cx="160" cy="841" rx="85" ry="26" fill="#ffdf82"/>
-<g class="gold"><g transform="translate(-324 -1124)" clip-path="url(#goldCut)"><use href="#winterBird"/></g></g>
-<g class="reach"><use href="#winterBird" clip-path="url(#tipCut)"/></g>
-<g class="twinkle"><use href="#winterBird" clip-path="url(#shineCut)"/></g>
-<defs><path id="glint" d="M0 -46 Q6 -7 36 0 Q6 6 0 46 Q-6 6 -36 0 Q-6 -7 0 -46Z" fill="#fff7c2" stroke="#efa32d" stroke-width="8" stroke-linejoin="round"/></defs>
-<g transform="translate(270 814)"><use class="glimmer" href="#glint"/></g>
-<g transform="translate(490 1103) scale(1.15)"><use class="glimmer second" href="#glint"/></g>
-<g transform="translate(70 1120) scale(.9)"><use class="glimmer third" href="#glint"/></g>
-</svg></div>
-`;
+  var art = document.getElementById("bird").innerHTML;
   var colors = ["var(--slice1)", "var(--slice2)", "var(--slice3)", "var(--slice4)", "var(--slice5)", "var(--slice6)"];
   var realImages = /* @__PURE__ */ new Map();
   var demoImages = /* @__PURE__ */ new Map();
@@ -521,14 +499,20 @@
       v.b += (r.adv || 0) - (r.ad || 0);
       if (r.mg || r.md || r.adv || r.ad) v.active = true;
     }
+    const latest=new Map();
+    for(const r of a)for(const v of r.guide?.advances||[]){
+      const key=JSON.stringify([r.s,r.pen,r.kind,v.title]),stamp=r.m+r.guide.sale;
+      if(v.remaining!=null&&(!latest.has(key)||latest.get(key).stamp<=stamp))latest.set(key,{stamp,v,r});
+    }
+    const balances=[...latest.values()].map(({v,r})=>`<div class="item row wrap"><b>${esc(v.title)} <small>${esc(r.s)} · ${esc(r.m)} 정산서</small></b><span class=pill>선인세 잔액 ${won(Math.round(v.remaining))}</span></div>`).join("");
     let arr = [...accounts.values()].filter((v) => v.active);
-    return `<section style="margin-top:20px"><div class="row wrap"><h2>MG \xB7 선인세 잔액</h2><small>${month} 말까지 누적</small></div>${arr.map((v) => `<div class="item row wrap"><b>${esc(v.t)} <small>${esc(v.s)}</small></b><div class="flex wrap">${["MG", "선인세"].map((l, i) => {
+    return `<section style="margin-top:20px"><div class="row wrap"><h2>MG \xB7 선인세 잔액</h2><small>${month} 말까지 누적</small></div>${balances}${arr.map((v) => `<div class="item row wrap"><b>${esc(v.t)} <small>${esc(v.s)}</small></b><div class="flex wrap">${["MG", "선인세"].map((l, i) => {
       let n = [v.m, v.b][i];
       return `<span class="pill ${n < 0 ? "danger" : ""}">${l} ${won(n)}</span>`;
-    }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">분야, 작품명과 정산처가 같은 기록을 합산해요. ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : "직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
+    }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">${balances?"정산서 잔액은 작품별 최신 내역이에요. 직접 입력한 금액은 별도로 표시해요.":"분야, 작품명과 정산처가 같은 기록을 합산해요."} ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : balances?"":"직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
   }
   function records(a) {
-    return a.map((r, i) => `<div class="item row wrap">${r.quick?"":coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${r.quick?esc(r.m)+(r.pen?" · "+esc(r.pen):""):`${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}`}</small><br><b>${esc(r.quick?r.s:r.t)}</b><div class=muted>${esc(r.f)}</div>${r.quick?`<small>${taxText(r)}</small>`:""}${!demo&&r.original?`<br><button class=plain onclick="viewOriginal(${data.indexOf(r)})">원본 보기</button>`:""}${r.royaltyMonth?`<small>판매월 ${esc(r.royaltyMonth)}${r.royaltyNote?" · "+esc(r.royaltyNote):""}</small>`:""}</div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
+    return a.map((r, i) => `<div class="item row wrap">${r.quick?"":coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${r.quick?esc(r.m)+(r.pen?" · "+esc(r.pen):""):`${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}`}</small><br><b>${esc(r.quick?r.s:r.t)}</b><div class=muted>${esc(r.f)}</div>${r.quick?`<small>${taxText(r)}</small>${guideView(r.guide)}`:""}${!demo&&r.original?`<br><button class=plain onclick="viewOriginal(${data.indexOf(r)})">원본 보기</button>`:""}${r.royaltyMonth?`<small>판매월 ${esc(r.royaltyMonth)}${r.royaltyNote?" · "+esc(r.royaltyNote):""}</small>`:""}</div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
   }
   // Tesseract TSV level 4 is a line, level 5 is a word with a confidence score.
   function readPhoto(text,tsv){
@@ -1235,7 +1219,8 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     const names=[...new Set([...raw,...projected].map(r=>r.s))];
     bankRows=names.map(s=>{
       const lines=raw.filter(r=>r.s===s);
-      const totals=group(lines.filter(r=>!r.quick).map(r=>({p:r.platform||"플랫폼 미지정",n:r.platformAmount??(r.n-delta(r))})),"p");
+      const totals=group(lines.filter(r=>!r.quick).map(r=>({p:r.platform||"플랫폼 미지정",n:r.platformAmount??(r.n-delta(r))}))
+        .concat(lines.flatMap(r=>(r.guide?.platforms||[]).map(v=>({p:v.name,n:v.amount})))),"p");
       const reported=[...new Set(lines.map(r=>r.statementBank).filter(Number.isSafeInteger))];
       const received=[...verified].filter(r=>r.s===s&&r.date.startsWith(month)).reduce((v,r)=>v+r.amount,0);
       const id=JSON.stringify([month,s]),actual=(demo?practiceBank:bank).get(id);
@@ -1246,7 +1231,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     <div class=publist>${bankRows.map(({s,totals,reported,received,actual,quick},i)=>`
     <div class=pub><strong>${esc(s)}</strong>
     ${totals.length?`<div class=pair><span>플랫폼 합계</span><b>${won(totals.reduce((v,x)=>v+x[1],0))}</b></div>`:""}
-    ${quick?`<div class=pair><span>간편 기록 · 실수령액</span><b>${won(quick)}</b></div>`:""}
+    ${quick?`<div class=pair><span>간편 기록 · 최종 금액</span><b>${won(quick)}</b></div>`:""}
     ${totals.map(([p,n])=>`<div class=pair><small>${esc(p)}</small><small>${won(n)}</small></div>`).join("")}
     ${scoped()?`<div class="pair bank"><span>필명별 수입</span><b>${won(sum(projected.filter(r=>r.s===s)))}</b></div>`:`<div class="pair bank"><span>출판사 입금액</span><b>${actual==null?"미확인":won(actual)}</b></div>
     ${reported.length?`<small>정산서상 입금액 · ${reported.length===1?won(reported[0]):"금액이 달라 확인 필요"}</small><br>`:""}
@@ -1296,12 +1281,17 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       icons();
       return;
     }
+    const workRoyalties=group(raw.flatMap(r=>(r.guide?.works||[]).map(w=>({
+      work:workName({...r,t:w.title}),n:w.entries.reduce((n,p)=>n+p.royalty,0)
+    }))),"work");
+    const workCount=new Set([...books,...workRoyalties].map(([title])=>title)).size;
     const displayMonth = month || current;
-    const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${books.length}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
+    const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${workCount}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
     main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
 <section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
-${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}</section>
+${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}
+${workRoyalties.length?`<p class=hint>정산서 로열티 · 선인세와 원천세 차감 전</p>${workRoyalties.map(([name,n],i)=>`<div class="flex item">${coverButton(name,books.length+i)}<b style="overflow-wrap:anywhere">${esc(name)}</b><span class=right>${won(Math.round(n*100)/100)}</span></div>`).join("")}`:""}</section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
 ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "이 브라우저에만 저장돼요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
     if (tab && all.length) search(find);
@@ -1313,7 +1303,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   var filtered;
   function search(q) {
     find = q;
-    filtered = rows().filter(matchesPen).filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
+    filtered = rows().filter(matchesPen).filter((r) => (!month || month === r.m) && [r.t, r.s, r.platform||"", r.f, kindOf(r),...(r.guide?.works||[]).map(w=>w.title),...(r.guide?.platforms||[]).map(p=>p.name)].some((v) => v.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => b.m.localeCompare(a.m));
     $("#result").innerHTML = `<p class=hint>${filtered.length}건 \xB7 자동 이월 적용 전 합계 ${won(sum(filtered))}</p>${!demo&&filtered.length?'<button onclick="assignPen()">검색 결과 필명 변경</button>':""}` + records(filtered) + (demo ? "" : batchList());
   }
   function batchList() {
@@ -1371,9 +1361,89 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function taxText(v){
     return (v.estimated?"3.3% 역산 추정 · ":"")+"세전 "+won(v.gross)+" · 원천세 "+won(v.tax);
   }
+  function settlementGuide(tables){
+    const [a,b]=tables.map(t=>t?.rows);
+    if(!a||!b)return;
+    const header=(rows,...keys)=>rows.findIndex(r=>{
+      const labels=r.map(cleanHeader);
+      return keys.every(k=>labels.includes(k));
+    });
+    const i=header(a,"판매월","입금월","실입금예정액","정산금액","원천세액계");
+    const j=header(b,"작품명","작가명","로열티");
+    if(i<0||j<1||!a[i+1])return;
+    const number=x=>{
+      const v=norm(x).replaceAll(",","");
+      return v&&Number.isFinite(+v)?+v:null;
+    };
+    const get=k=>a[i+1][a[i].map(cleanHeader).indexOf(k)];
+    const net=number(get("실입금예정액")),gross=number(get("정산금액")),tax=number(get("원천세액계"));
+    if([net,gross,tax].includes(null))return;
+    const date=a.find(r=>cleanHeader(r[0])==="입금예정일")?.[1];
+    const due=date instanceof Date?parseMonth(date)+"-"+pad(date.getDate()):norm(date);
+    const m=parseMonth(get("입금월"))||parseMonth(date),sale=parseMonth(get("판매월"));
+    const source=norm(a[0][0]).match(/^(.+?)\s+(?:(?:소설|웹툰|웹소설)팀\s*)?정산\s*안내/)?.[1]||"";
+    const advances=[],h=header(a,"작품명","당월차감액","잔여선인세");
+    if(h>=0){
+      const labels=a[h].map(cleanHeader);
+      for(const row of a.slice(h+1)){
+        const at=k=>row[labels.indexOf(k)],title=norm(at("작품명"));
+        if(!title||/^(합계|총계|소계)$/.test(cleanHeader(title)))continue;
+        advances.push({title,status:norm(at("진행상황")),previous:number(at("전월차감액")),
+          deducted:number(at("당월차감액")),paid:number(at("기지급선인세")),
+          cumulative:number(row[labels.findIndex(k=>k.startsWith("누적정산액"))]),remaining:number(at("잔여선인세"))});
+      }
+    }
+    const labels=b[j].map(cleanHeader),cols=[];
+    labels.forEach((k,c)=>{
+      if(k==="로열티"&&labels[c-3]==="이용자매출"&&norm(b[j-1][c-3]))cols.push(c);
+    });
+    const works=[],pens=new Set(),platforms=cols.map(c=>({name:norm(b[j-1][c-3]),sales:0,amount:0,hits:0,royalty:0}));
+    for(const row of b.slice(j+1)){
+      if(row.some(x=>/^(합계|총계|소계)$/.test(cleanHeader(x))))continue;
+      const title=norm(row[labels.indexOf("작품명")]),pen=norm(row[labels.indexOf("작가명")]);
+      if(!title)continue;
+      if(pen)pens.add(pen);
+      const entries=cols.map((c,index)=>{
+        const entry={name:platforms[index].name};
+        ["sales","amount","hits","royalty"].forEach((key,k)=>{
+          entry[key]=number(row[c-3+k])??0;
+          platforms[index][key]+=entry[key];
+        });
+        return entry;
+      });
+      works.push({title,pen,entries});
+    }
+    // The guide already accounts for advances and withholding. Store balances as snapshots.
+    const royalty=platforms.reduce((s,p)=>s+p.royalty,0);
+    const deducted=advances.reduce((s,v)=>s+(v.deducted??0),0);
+    const mismatch=!cols.length||!works.length||Math.abs(royalty-deducted-gross)>.5||Math.abs(gross-tax-net)>.5;
+    const guide={sale,due,net,gross,tax,royalty,deducted,advances,platforms,works,mismatch};
+    const line={quick:true,isNet:true,t:"정산 합계",kind:/웹툰/.test(a[0][0])?"웹툰":"웹소설",
+      n:Math.round(net),gross:Math.round(gross),tax:Math.round(tax),pen:pens.size===1?[...pens][0]:"",
+      mixed:pens.size>1,planned:true,guide};
+    return [{source,m,scheduled:true,planned:true,name:tables[0].name,summary:true,lines:[line]}];
+  }
+  function guideView(g){
+    if(!g)return "";
+    const money=n=>n==null?"—":won(Math.round(n*100)/100);
+    const breakdown=entries=>entries.map(p=>`<p><b>${esc(p.name)} · 로열티 ${money(p.royalty)}</b><br>이용자 매출 ${money(p.sales)} · 정산 매출 ${money(p.amount)} · 히팅수 ${p.hits.toLocaleString("ko-KR")}</p>`).join("");
+    return `<div class=guide>
+      <small>판매월 ${esc(g.sale||"미확인")} · 입금 예정일 ${esc(g.due||"미확인")}<br>로열티 ${money(g.royalty)} · 선인세 ${money(g.deducted)} 차감 반영</small>
+      ${g.mismatch?"<p class=danger>상세 합계와 정산 안내를 대조할 수 없어요. 원본에서 금액을 확인해 주세요.</p>":""}
+      <details><summary>정산 안내 · 선인세 현황</summary>
+      <p>정산 금액 ${money(g.gross)} − 원천세 ${money(g.tax)}<br>실입금 예정액 ${money(g.net)}</p>
+      ${g.advances.map(v=>`<p><b>${esc(v.title)} · ${esc(v.status)} · 잔여 ${money(v.remaining)}</b><br>기지급 ${money(v.paid)} · 누적 정산 ${money(v.cumulative)}<br>전월 차감 ${money(v.previous)} · 당월 차감 ${money(v.deducted)}</p>`).join("")}</details>
+      <details><summary>플랫폼별 합계 · ${g.platforms.length}곳</summary>${breakdown(g.platforms)}</details>
+      <details><summary>작품별 상세 판매 내역 · ${g.works.length}편</summary>
+      ${g.works.map(w=>`<details><summary>${esc(w.title)} · ${money(w.entries.reduce((s,v)=>s+v.royalty,0))}</summary>${breakdown(w.entries)}</details>`).join("")}</details></div>`;
+  }
   function compactSheet(book,f){
     let parts;
     try{parts=unpack(book,f)}catch{return []}
+    if(parts?.[0]?.lines?.[0]?.guide){
+      const {source:s,m,lines}=parts[0];
+      return [{...lines[0],s,m}];
+    }
     if(!parts){
       const a=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:""});
       if(book.SheetNames.length!==1)return [];
@@ -1406,7 +1476,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       <label>출판사<input name=s required value="${esc(g.s)}" placeholder="출판사 이름"></label>
       <label>입금월<input name=m type=month required value="${esc(g.m)}"></label>
       <label>최종 금액 (원)<input name=n type=text inputmode=numeric required placeholder="실제 받은 금액" value="${g.n==null?"":g.n.toLocaleString("ko-KR")}"></label>
-      <small class=quickCalc></small>
+      <small class=quickCalc></small>${guideView(g.guide)}
       ${g.issues?`<small>파일 소계와 다른 ${g.issues}곳은 판매처별 인세를 합산했어요.</small>`:""}
       </div>`).join("")}
       ${groups.some(g=>g.mixed)?"<small>여러 필명이 포함된 합계는 필명 미지정으로 저장돼요. 필명별로 나누려면 추가 설정에서 상세 입력을 선택해 주세요.</small>":""}
@@ -1421,7 +1491,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       const v=n===g.n&&!g.estimated?netTax(n,g.gross,g.tax):netTax(n);
       el.querySelector(".quickCalc").textContent=valid?taxText(v):"실수령액에서 원천세 3.3%를 역산해요.";
       if(!valid||!s||!m)return null;
-      return {...old,s,m,n,...v,quick:true,t:"정산 합계",f:sourceFile?.name||old?.f||"직접 입력",
+      return {...old,s,m,n,...v,guide:g.guide,quick:true,t:"정산 합계",f:sourceFile?.name||old?.f||"직접 입력",
         pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind:g.kind||kinds[0],isNet:true};
     });
     form.oninput=e=>{if(e)e.target.dataset.user=1;btn.disabled=read().some(x=>!x);msg.textContent=""};
@@ -1926,6 +1996,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const tables=book.SheetNames.map((name,i)=>book.Workbook?.Sheets?.[i]?.Hidden?null:{
       name,rows:XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:"",range:0,blankrows:true})
     });
+    const guide=settlementGuide(tables);
+    if(guide)return guide;
     const scheduled=tables.every(Boolean)&&scheduledStatement(tables);
     if(scheduled)return scheduled;
     const parts=tables.map(t=>t&&statementSheet(t.rows,t.name,norm(f.name),sourceHint,monthHint));
@@ -2023,7 +2095,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     }
     const body=$("#body");
     body.innerHTML=`<div class=importBox><h2>정산서 자동 정리</h2><p class=hint>${esc(reason||"입금월과 출판사를 확인해 주세요.")}</p>
-      ${parts.some(p=>p.summary)?"<small>요약표는 합산에서 제외했어요. 원천징수 합계는 세전 작가 정산액에 비례해 나눴어요. 지급 예정액은 실제 입금 여부를 확인하세요.</small>":""}
+      ${parts[0].lines[0]?.guide?guideView(parts[0].lines[0].guide):parts.some(p=>p.summary)?"<small>요약표는 합산에서 제외했어요. 원천징수 합계는 세전 작가 정산액에 비례해 나눴어요. 지급 예정액은 실제 입금 여부를 확인하세요.</small>":""}
       ${parts.map((p,i)=>p.summary?`<div class=sheetCard><b>${esc(p.name)} · ${p.lines.length}건 · ${won(sum(p.lines))}</b><div class=fields>
       <label>출판사<input required value="${esc(p.source)}" data-source="${i}"></label><label>실제 입금월<input type=month required value="${esc(p.m)}" data-month="${i}"></label></div></div>`:"").join("")}</div><div id=preview></div>`;
     function refresh(){
@@ -2107,6 +2179,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       ${royalty?`<p class=hint id=paymentRule>판매월 다음 달을 입금월로 기록해요.</p><label id=delayChoice hidden>입금월인가요? <small>(판매월이 아니라 입금월입니다)</small><select id=paymentDelay><option value="">입금 시점 선택</option>${Array.from({length:13},(_,i)=>`<option value="${i}">${i?i+"개월 뒤":"표에 적힌 달"}</option>`).join("")}</select></label>`:""}
       ${schedule?.m?`<label>입금월 · 작가 지급일 기준<input required type=month id=depositMonth value="${esc(schedule.m)}"></label>
       <small>${schedule.planned?"지급 예정월이에요. 실제 입금월이 다르면 수정해 주세요.":"정산서의 작가 지급일에서 읽었어요."} · ${schedule.lines.length}건 · 세후 ${won(sum(schedule.lines))}</small>`:""}
+      ${guideView(schedule?.lines[0]?.guide)}
       ${!missing&&!royalty&&!schedule?'<p class=hint>실제 입금일 기준으로 기록해 주세요.</p>':""}
       <button class=primary type=submit>확인</button>
     </form>`;
