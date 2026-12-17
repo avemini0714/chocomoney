@@ -324,3 +324,10 @@ dialog.backupDialog{width:min(500px,94%);line-height:1.6}
 .exampleNumbers div+div{border-left:1px solid var(--line)}
 .exampleNumbers b{display:block;font-size:clamp(17px,4.8vw,26px);letter-spacing:-.04em}
 @media(max-width:480px){#example .item{font-size:13px;gap:8px}#example .book{width:30px;height:40px}#example h3{font-size:16px}#example .row small{font-size:12px}#example section{padding:15px}.exampleChart button{font-size:12px}}
+#workPanel{min-width:0}
+#workPanel select{width:auto;max-width:100%;margin:0;font-size:14px}
+.workList details{flex:1;min-width:0;overflow-wrap:anywhere}
+.workList summary{cursor:pointer}
+.workList summary strong{display:block;color:var(--accent);margin:4px 0}
+.workList .row{justify-content:space-between}
+.workList .item>.jacket{flex:none}

@@ -1200,6 +1200,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
  <strong id=annualTotal>${won(sum(entries))}</strong></div>
  <div class="flex split wrap">${kinds.filter((k) => entries.some((r) => kindOf(r) === k)).map((k) => `<div><small>${k}</small><br><b>${won(sum(entries.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</div>
  </div>
+ <button class=plain onclick="document.getElementById('workPanel').scrollIntoView()">작품별 수입 보기 ↓</button>
  <details><summary>1월~12월 중 ${yearMonths.length}개월 기록 \xB7 월별 합계 보기</summary>
  <div class=monthGrid>${Array.from({ length: 12 }, (_, i) => {
       const m = year + "-" + pad(i + 1), has = yearMonths.includes(m);
@@ -1255,6 +1256,118 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     if($("#resetBank"))$("#resetBank").onclick=()=>save(null);
     dlg.showModal();icons();
   };
+  // Read saved originals once per session. Never write calculated splits to the ledger.
+  const originalWorks=new Map();
+  let workPeriod="all";
+  async function loadWorks(id){
+    if(!originalWorks.has(id))originalWorks.set(id,(async()=>{
+      try{
+        const file=await archive("get",id);
+        if(!file||! /\.(xlsx?|csv)$/i.test(file.name))return [];
+        const book=workbookFor(file,await file.arrayBuffer());
+        const groups=compactSheet(book,file);
+        if(groups.length)return groups;
+        // An older manual import may have only a title and final amount.
+        // Accept one table only and require its net total to reconcile in splitWork.
+        if(book.SheetNames.length!==1)return [];
+        const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:""});
+        const net=/^(최종정산금액|최종금액|최종지급액|실수령액|실입금액|세후금액|실지급액|최종적립인세)$/;
+        const h=rows.findIndex(row=>columns(row)[0]>=0&&row.some(x=>net.test(cleanHeader(x))));
+        if(h<0)return [];
+        const title=columns(rows[h])[0],paid=rows[h].findIndex(x=>net.test(cleanHeader(x)));
+        const works=[];
+        for(const row of rows.slice(h+1)){
+          const t=norm(row[title]),amount=moneyText(row[paid]).replaceAll(",","");
+          if(!amount||/^(합계|총계|소계|총합계)$/.test(cleanHeader(t)))continue;
+          if(!t||!/^[-+]?\d+$/.test(amount)||!Number.isSafeInteger(+amount))return [];
+          works.push({t,n:+amount});
+        }
+        return [{works,n:sum(works)}];
+      }catch{return []}
+    })());
+    return originalWorks.get(id);
+  }
+  function guideShares(g){
+    if(g.mismatch||!g.works.length)return [];
+    const amounts=new Map();
+    for(const w of g.works){
+      const title=norm(w.title);
+      amounts.set(title,(amounts.get(title)||0)+w.entries.reduce((n,v)=>n+v.royalty,0));
+    }
+    const royalties=new Map(amounts);
+    for(const v of g.advances){
+      const title=norm(v.title);
+      if(!v.deducted)continue;
+      if(!amounts.has(title))return [];
+      amounts.set(title,amounts.get(title)-v.deducted);
+    }
+    const gross=[...amounts.values()].reduce((s,n)=>s+n,0);
+    if(Math.abs(gross-g.gross)>.5||[...amounts.values()].some(n=>n<-.01)||(!gross&&g.net))return [];
+    let basis=0,used=0;
+    return [...amounts].map(([t,value])=>{
+      basis+=value;
+      const due=gross?Math.round(basis/gross*Math.round(g.net)):0;
+      const n=due-used;used=due;
+      return {t,n,allocated:true,royalty:royalties.get(t)};
+    });
+  }
+  function splitWork(r,groups){
+    if(!r.quick)return r.t==="정산 합계"?[]:[r];
+    const candidates=groups.filter(g=>g.n===r.n);
+    const exact=candidates.filter(g=>g.m===r.m&&g.s===r.s);
+    const sameMonth=candidates.filter(g=>g.m===r.m);
+    const match=exact.length===1?exact[0]:sameMonth.length===1?sameMonth[0]:candidates.length===1?candidates[0]:null;
+    const guide=r.guide||match?.guide;
+    const parts=guide?guideShares(guide):match?.works;
+    if(!parts?.length||sum(parts)!==r.n||parts.some(v=>!norm(v.t)||/^(합계|총계|소계|정산합계)$/.test(cleanHeader(v.t))))return [];
+    return parts.map(v=>({...v,t:norm(v.t),s:r.s,m:r.m,kind:v.kind||r.kind,pen:r.pen}));
+  }
+  async function workPanel(projected,selected){
+    const panel=$("#workPanel");
+    if(!panel)return;
+    const groups=new Map();
+    for(const r of projected){
+      if(!r.quick||r.guide||!r.original||groups.has(r.original))continue;
+      groups.set(r.original,await loadWorks(r.original));
+      if(!panel.isConnected)return;
+    }
+    const entries=projected.map(r=>({r,parts:splitWork(r,groups.get(r.original)||[])}));
+    const known=new Map();
+    for(const {parts} of entries)for(const r of parts){
+      if(kindOf(r)===kinds[0])continue;
+      if(!known.has(r.t))known.set(r.t,new Set());
+      known.get(r.t).add(r.kind);
+    }
+    const label=r=>kindOf(r)===kinds[0]&&known.get(r.t)?.size===1?[...known.get(r.t)][0]+" · "+r.t:workName(r);
+    const count=$("#monthlyWorks");
+    if(count)count.textContent=new Set(entries.filter(({r})=>r.m===selected).flatMap(({parts})=>parts.map(label))).size+"편";
+    const year=selected.slice(0,4);
+    panel.innerHTML=`<div class="row wrap"><h2>작품별 수입</h2><select aria-label="작품별 수입 기간"><option value=all>전체 기간</option><option value=year>${year}년</option><option value=month>${selected}</option></select></div><div class=workList></div><button class=plain onclick="page(1,true)">내역 수정</button>`;
+    const period=panel.querySelector("select");
+    period.value=workPeriod;
+    function display(){
+      workPeriod=period.value;
+      const range=workPeriod==="month"?selected:workPeriod==="year"?year:"";
+      const included=entries.filter(({r})=>r.m.startsWith(range));
+      const list=included.flatMap(e=>e.parts).map(r=>({...r,work:label(r)}));
+      const missing=included.filter(e=>!e.parts.length&&e.r.n).map(e=>e.r);
+      const totals=group(list,"work");
+      panel.querySelector(".workList").innerHTML=`
+        <div class="row item"><b>${totals.length}편 합계</b><strong>${won(sum(list))}</strong></div>
+        ${list.some(r=>r.allocated)?'<small>작품별 세후 금액이 없는 정산서는 선인세 차감 후 금액에 비례해 원천세를 나눴어요. 해당 작품은 추정액으로 표시해요.</small>':""}
+        ${totals.map(([name,n],i)=>{
+          const rows=list.filter(r=>r.work===name);
+          const detail=group(rows.map(r=>({line:r.m+" · "+r.s,n:r.n})),"line").sort(([a],[b])=>b.localeCompare(a));
+          return `<div class="flex item">${coverButton(name,i)}<details><summary><b>${esc(name)}</b> <strong>${rows.some(r=>r.allocated)?"추정 ":""}${won(n)}</strong></summary>
+            ${rows.some(r=>r.royalty!=null)?`<small>정산 안내에 기재된 차감 전 로열티 ${won(Math.round(rows.reduce((s,r)=>s+(r.royalty||0),0)))}</small>`:""}
+            ${detail.map(([key,v])=>`<div class="row wrap"><small>${esc(key)}</small><small>${won(v)}</small></div>`).join("")}</details></div>`;
+        }).join("")}
+        ${missing.length?`<details class=hint><summary>작품 미분류 ${missing.length}건 · ${won(sum(missing))}</summary>작품명이나 금액을 대조할 수 없어 작품 합계에서 제외했어요. 전체 수입에는 포함돼요.
+          ${missing.map(r=>`<p>${esc(r.m)} · ${esc(r.s)} · ${won(r.n)}<br>${esc(r.f)}</p>`).join("")}</details>`:""}`;
+    }
+    period.onchange=display;
+    display();
+  }
   function render() {
     if($("#importNotice"))$("#importNotice").hidden=demo;
     if(pen!==null&&!pens().includes(pen))pen=null;
@@ -1268,7 +1381,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     let all = rows().filter(matchesPen), months = [.../* @__PURE__ */ new Set([...all.map((r) => r.m), ...forecast(rows(), "").projected.filter(matchesPen).map(r=>r.m)])].sort().reverse();
     if (!months.includes(month)) month = tab ? "" : months[0] || "";
     const { projected:full, states, verified } = forecast(rows(), month), projected=full.filter(matchesPen), raw = all.filter((r) => !month || month === r.m);
-    let a = projected.filter((r) => !month || month === r.m), total = sum(a), books = group(a.filter(r=>!r.quick).map((r) => ({ ...r, work: workName(r) })), "work"), src = group(a, "s"), pos = src.reduce((n, [s, v]) => n + Math.max(v, 0), 0), start = 0;
+    let a = projected.filter((r) => !month || month === r.m), total = sum(a), src = group(a, "s"), pos = src.reduce((n, [s, v]) => n + Math.max(v, 0), 0), start = 0;
     let series = Array.from({ length: 6 }, (_, i) => offset(month || current, i - 5)).map((m) => [m, sum(projected.filter((r) => r.m === m))]), max = Math.max(1, ...series.map((x) => Math.abs(x[1])));
     document.querySelectorAll("nav button").forEach((el, i) => el.classList.toggle("on", i === tab));
     document.querySelectorAll(".toggle button").forEach(el => {
@@ -1281,19 +1394,14 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       icons();
       return;
     }
-    const workRoyalties=group(raw.flatMap(r=>(r.guide?.works||[]).map(w=>({
-      work:workName({...r,t:w.title}),n:w.entries.reduce((n,p)=>n+p.royalty,0)
-    }))),"work");
-    const workCount=new Set([...books,...workRoyalties].map(([title])=>title)).size;
     const displayMonth = month || current;
-    const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b>${workCount}편</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
-    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
+    const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b id=monthlyWorks>${a.length?"…":"0편"}</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
+    main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button></div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><button class=plain onclick="page(0,true);document.getElementById('workPanel')?.scrollIntoView()">작품별 수입 보기</button><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
-<section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section><div class=row><h2>작품별 수입</h2><button class=plain style="font-size:13px" onclick="page(1,true)">내역 수정 <i data-lucide=chevron-right></i></button></div>
-${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}
-${workRoyalties.length?`<p class=hint>정산서 로열티 · 선인세와 원천세 차감 전</p>${workRoyalties.map(([name,n],i)=>`<div class="flex item">${coverButton(name,books.length+i)}<b style="overflow-wrap:anywhere">${esc(name)}</b><span class=right>${won(Math.round(n*100)/100)}</span></div>`).join("")}`:""}</section>
+<section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section id=workPanel><h2>작품별 수입</h2><small>저장된 정산서를 읽고 있어요…</small></section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
 ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "동기화 상태는 상단에서 확인하세요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
+    if(!tab&&all.length)workPanel(projected,displayMonth);
     if (tab && all.length) search(find);
     icons();
   }
@@ -1451,7 +1559,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if(h<0)return [];
       const header=a[h].map(cleanHeader),ix=columns(header);
       const j=header.findIndex(v=>/^(최종정산금액|최종금액|최종지급액|실수령액|실입금액|세후금액)$/.test(v));
-      const lines=a.slice(h+1).filter(r=>r[j]!=="").map(r=>({s:norm(r[ix[3]]),m:/입금|지급/.test(header[ix[2]])?parseMonth(r[ix[2]]):"",n:Number(moneyText(r[j]).replaceAll(",",""))}));
+      const lines=a.slice(h+1).filter(r=>r[j]!=="").map(r=>({t:norm(r[ix[0]]),kind:norm(r[ix[9]]),s:norm(r[ix[3]]),m:/입금|지급/.test(header[ix[2]])?parseMonth(r[ix[2]]):"",n:Number(moneyText(r[j]).replaceAll(",",""))}));
       if(!lines.length||lines.some(r=>!Number.isSafeInteger(r.n))||lines.length>1&&lines.some(r=>!r.m||!r.s))return [];
       parts=[{lines}];
     }
@@ -1460,9 +1568,10 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const groups=new Map();
     for(const r of rows){
       const key=JSON.stringify([r.s,r.m]);
-      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,n:0,gross:0,tax:0,pens:new Set(),issues:0,planned:parts[0].planned});
+      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,n:0,gross:0,tax:0,pens:new Set(),works:[],issues:0,planned:parts[0].planned});
       const g=groups.get(key);
       g.n+=r.n;g.pens.add(penOf(r));
+      g.works.push({t:r.t,n:r.n,kind:r.kind,allocated:r.allocated});
       for(const k of ["gross","tax"])g[k]=g[k]==null||r[k]==null?null:g[k]+r[k];
       if(r.royaltyNote)g.issues++;
     }
