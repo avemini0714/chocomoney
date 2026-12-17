@@ -508,7 +508,7 @@
     }).join("")}</div></div>`).join("")}<p class=muted style="margin-top:14px">${balances?"정산서 잔액은 작품별 최신 내역이에요. 직접 입력한 금액은 별도로 표시해요.":"분야, 작품명과 정산처가 같은 기록을 합산해요."} ${arr.some((v) => Math.min(v.m, v.b) < 0) ? "음수 잔액이 있어요. 이전 달 이월이나 선지급 내역을 확인하세요." : balances?"":"직접 입력이나 수정에서 수령액과 차감액을 적어 주세요."}</p></section>`;
   }
   function records(a) {
-    return a.map((r, i) => `<div class="item row wrap">${r.quick?"":coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${r.quick?esc(r.m)+(r.pen?" · "+esc(r.pen):""):`${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}`}</small><br><b>${esc(r.quick?r.s:r.t)}</b><div class=muted>${esc(r.f)}</div>${r.quick?`<small>${taxText(r)}</small>${guideView(r.guide)}`:""}${!demo&&r.original?`<br><button class=plain onclick="viewOriginal(${data.indexOf(r)})">원본 보기</button>`:""}${r.royaltyMonth?`<small>판매월 ${esc(r.royaltyMonth)}${r.royaltyNote?" · "+esc(r.royaltyNote):""}</small>`:""}</div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
+    return a.map((r, i) => `<div class="item row wrap">${r.quick?"":coverButton(workName(r), i)}<div style="flex:1;min-width:100px;overflow-wrap:anywhere"><small>${r.quick?esc(r.m)+" · "+kindOf(r)+(r.pen?" · "+esc(r.pen):""):`${demo?"":esc(penOf(r)||"필명 미지정")+" · "}${kindOf(r)} \xB7 ${r.m} \xB7 ${esc(r.s)} · ${esc(r.platform||"플랫폼 미지정")}`}</small><br><b>${esc(r.quick?r.s:r.t)}</b><div class=muted>${esc(r.f)}</div>${r.quick?`<small>${taxText(r)}</small>${guideView(r.guide)}`:""}${!demo&&r.original?`<br><button class=plain onclick="viewOriginal(${data.indexOf(r)})">원본 보기</button>`:""}${r.royaltyMonth?`<small>판매월 ${esc(r.royaltyMonth)}${r.royaltyNote?" · "+esc(r.royaltyNote):""}</small>`:""}</div><b>${won(r.n)}</b><button class=editBtn onclick="editRow(${rows().indexOf(r)})">수정</button>${demo ? "" : `<button class="plain danger" onclick="removeRow(${data.indexOf(r)})">삭제</button>`}${tags(r) ? `<div class=detail>${tags(r)}</div>` : ""}</div>`).join("") || "<p>해당 내역이 없어요.</p>";
   }
   // Tesseract TSV level 4 is a line, level 5 is a word with a confidence score.
   function readPhoto(text,tsv){
@@ -989,7 +989,16 @@
  ${receipts().map((r, i) => `<div class="item row wrap"><div><b>${esc(r.s)} \xB7 ${won(r.amount)}</b><br><small>${esc(r.cut)}분까지 \xB7 ${esc(r.date)}</small><br>${checked2.has(r) ? r.date.slice(0, 7) > month ? "<span class=pill>선택한 달에는 보관 중 \xB7 이후 입금 확인</span>" : "<span class=pill>입금 확인 완료</span>" : "<span class=danger>정산 내역이 바뀌어 반영을 보류했어요. 확인 취소 후 다시 확인하세요.</span>"}</div><button onclick="undoReceipt(${i})">확인 취소</button></div>`).join("")}
  ${!list.length ? "<small>최소 입금액을 설정하면 기준 미만인 금액을 자동으로 이월해요.</small>" : ""}</section>`;
   }
-  var kinds = ["미분류", "웹소설", "웹툰"];
+  var kinds = ["미분류", "웹소설", "웹툰", "기타"];
+  const classified=k=>kinds.includes(k)&&k!==kinds[0];
+  const isSheet=f=>/\.(xlsx?|csv)$/i.test(f?.name||f||"");
+  function categoryOptions(kind,required){
+    return required?'<option value="">분야 선택</option>'+opts(kinds.slice(1),kind):opts(kinds,kind);
+  }
+  function previousKind(){
+    const previous=new Set(replaceId?data.filter(r=>r.id===replaceId).map(kindOf):[]);
+    return previous.size===1?[...previous][0]:kinds[0];
+  }
   var kindOf = (r) => kinds.includes(r.kind) ? r.kind : "미분류";
   var workName = (r) => kindOf(r) + " \xB7 " + r.t;
   sample.forEach(r=>{r.platform ||= "리디";r.platformAmount=r.n-delta(r)});
@@ -1313,14 +1322,19 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
   }
   function splitWork(r,groups){
     if(!r.quick)return r.t==="정산 합계"?[]:[r];
-    const candidates=groups.filter(g=>g.n===r.n);
+    // Old records combined every category. New imports retain their original group even after edits.
+    const candidates=groups.map(g=>{
+      if(!r.sourceKind||!g.works)return g;
+      const works=g.works.filter(v=>kindOf(v)===r.sourceKind);
+      return {...g,works,n:sum(works)};
+    }).filter(g=>g.n===r.n);
     const exact=candidates.filter(g=>g.m===r.m&&g.s===r.s);
     const sameMonth=candidates.filter(g=>g.m===r.m);
     const match=exact.length===1?exact[0]:sameMonth.length===1?sameMonth[0]:candidates.length===1?candidates[0]:null;
     const guide=r.guide||match?.guide;
     const parts=guide?guideShares(guide):match?.works;
     if(!parts?.length||sum(parts)!==r.n||parts.some(v=>!norm(v.t)||/^(합계|총계|소계|정산합계)$/.test(cleanHeader(v.t))))return [];
-    return parts.map(v=>({...v,t:norm(v.t),s:r.s,m:r.m,kind:v.kind||r.kind,pen:r.pen}));
+    return parts.map(v=>({...v,t:norm(v.t),s:r.s,m:r.m,kind:classified(r.kind)?r.kind:v.kind,pen:r.pen}));
   }
   async function workPanel(projected,selected){
     const panel=$("#workPanel");
@@ -1526,7 +1540,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const deducted=advances.reduce((s,v)=>s+(v.deducted??0),0);
     const mismatch=!cols.length||!works.length||Math.abs(royalty-deducted-gross)>.5||Math.abs(gross-tax-net)>.5;
     const guide={sale,due,net,gross,tax,royalty,deducted,advances,platforms,works,mismatch};
-    const line={quick:true,isNet:true,t:"정산 합계",kind:/웹툰/.test(a[0][0])?"웹툰":"웹소설",
+    const line={quick:true,isNet:true,t:"정산 합계",kind:/웹툰/.test(a[0][0])?"웹툰":/소설/.test(a[0][0])?"웹소설":"",
       n:Math.round(net),gross:Math.round(gross),tax:Math.round(tax),pen:pens.size===1?[...pens][0]:"",
       mixed:pens.size>1,planned:true,guide};
     return [{source,m,scheduled:true,planned:true,name:tables[0].name,summary:true,lines:[line]}];
@@ -1545,7 +1559,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       <details><summary>작품별 상세 판매 내역 · ${g.works.length}편</summary>
       ${g.works.map(w=>`<details><summary>${esc(w.title)} · ${money(w.entries.reduce((s,v)=>s+v.royalty,0))}</summary>${breakdown(w.entries)}</details>`).join("")}</details></div>`;
   }
-  function compactSheet(book,f){
+  function compactSheet(book,f,byKind=false){
     let parts;
     try{parts=unpack(book,f)}catch{return []}
     if(parts?.[0]?.lines?.[0]?.guide){
@@ -1567,8 +1581,9 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const rows=parts[0].royalty?royaltyRows(parts,f,defaults):flatten(parts,f,defaults);
     const groups=new Map();
     for(const r of rows){
-      const key=JSON.stringify([r.s,r.m]);
-      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,n:0,gross:0,tax:0,pens:new Set(),works:[],issues:0,planned:parts[0].planned});
+      const sourceKind=kindOf(r);
+      const key=JSON.stringify([r.s,r.m,byKind?sourceKind:null]);
+      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,kind:sourceKind,sourceKind,n:0,gross:0,tax:0,pens:new Set(),works:[],issues:0,planned:parts[0].planned});
       const g=groups.get(key);
       g.n+=r.n;g.pens.add(penOf(r));
       g.works.push({t:r.t,n:r.n,kind:r.kind,allocated:r.allocated});
@@ -1580,11 +1595,20 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function quickForm(container,groups,sourceFile=null,edit=-1){
     if(!groups.length)groups=[{}];
     const editing=edit>=0,old=editing?data[edit]:null;
+    const required=isSheet(sourceFile||old?.f);
+    const fallback=required&&!editing?previousKind():kinds[0];
+    const selected=groups.map(g=>classified(g.kind)?g.kind:fallback);
+    const many=required&&groups.length>1;
+    const same=new Set(selected).size===1;
     container.innerHTML=`<form id=quickForm>
+      ${many?`<label class=kindAll>작품 분야 · 전체 적용<select id=kindAll>${categoryOptions(same?selected[0]:"",true)}</select></label>
+      <small>${same?"여러 달의 분야를 한 번에 선택하거나 각 내역에서 바꿀 수 있어요.":"분야가 섞여 있어요. 아래 항목을 확인하세요. 전체 적용을 고르면 모든 항목이 바뀌어요."}</small>`:""}
       ${groups.map((g,i)=>`<div class=quickRow>
+      <label>작품 분야${required?" · 필수":""}<select name=kind ${required?"required":""}>${categoryOptions(selected[i],required)}</select></label>
       <label>출판사<input name=s required value="${esc(g.s)}" placeholder="출판사 이름"></label>
       <label>입금월<input name=m type=month required value="${esc(g.m)}"></label>
       <label>최종 금액 (원)<input name=n type=text inputmode=numeric required placeholder="실제 받은 금액" value="${g.n==null?"":g.n.toLocaleString("ko-KR")}"></label>
+      ${many&&g.works?.length?`<small>작품 · ${esc([...new Set(g.works.map(w=>w.t).filter(Boolean))].slice(0,3).join(", ")||"제목 미확인")}</small>`:""}
       <small class=quickCalc></small>${guideView(g.guide)}
       ${g.issues?`<small>파일 소계와 다른 ${g.issues}곳은 판매처별 인세를 합산했어요.</small>`:""}
       </div>`).join("")}
@@ -1599,22 +1623,33 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       const valid=/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(get("n"))&&Number.isSafeInteger(n);
       const v=n===g.n&&!g.estimated?netTax(n,g.gross,g.tax):netTax(n);
       el.querySelector(".quickCalc").textContent=valid?taxText(v):"실수령액에서 원천세 3.3%를 역산해요.";
-      if(!valid||!s||!m)return null;
+      const kind=get("kind");
+      if(!valid||!s||!m||(required&&!classified(kind)))return null;
       return {...old,s,m,n,...v,guide:g.guide,quick:true,t:"정산 합계",f:sourceFile?.name||old?.f||"직접 입력",
-        pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind:g.kind||kinds[0],isNet:true};
+        pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind,sourceKind:g.sourceKind,isNet:true};
     });
-    form.oninput=e=>{if(e)e.target.dataset.user=1;btn.disabled=read().some(x=>!x);msg.textContent=""};
+    form.oninput=e=>{
+      if(e)e.target.dataset.user=1;
+      if(e?.target.id==="kindAll"&&e.target.value){
+        for(const item of items)item.querySelector("[name=kind]").value=e.target.value;
+      }else if(many&&e?.target.name==="kind"){
+        const values=new Set(items.map(el=>el.querySelector("[name=kind]").value));
+        $("#kindAll").value=values.size===1?e.target.value:"";
+      }
+      btn.disabled=read().some(x=>!x);
+      msg.textContent=required&&items.some(el=>!el.querySelector("[name=kind]").value)?"작품 분야를 선택해 주세요.":"";
+    };
     form.oninput();
     form.onsubmit=async e=>{
       e.preventDefault();
       const list=read();
       if(btn.disabled||list.some(x=>!x))return;
       const before=data,id=old?.id||replaceId||makeId();
-      if(new Set(list.map(r=>JSON.stringify([r.s,r.m,r.n,r.pen]))).size!==list.length){
-        msg.textContent="출판사와 입금월, 금액이 같은 행이 있어요. 확인해 주세요.";return;
+      if(new Set(list.map(r=>JSON.stringify([r.s,r.m,r.n,r.pen,r.sourceKind]))).size!==list.length){
+        msg.textContent="출판사와 입금월, 금액, 원본 분야가 같은 행이 있어요. 확인해 주세요.";return;
       }
       const keep=data.filter((r,j)=>editing?j!==edit:r.id!==replaceId);
-      const fresh=list.filter(r=>!keep.some(x=>x.quick&&x.s===r.s&&x.m===r.m&&x.n===r.n&&x.pen===r.pen&&x.f===r.f));
+      const fresh=list.filter(r=>!keep.some(x=>x.quick&&x.s===r.s&&x.m===r.m&&x.n===r.n&&x.pen===r.pen&&x.f===r.f&&(!x.sourceKind||!r.sourceKind||x.sourceKind===r.sourceKind)));
       if(!fresh.length){msg.textContent="이미 저장된 내역이에요.";return}
       if(replaceId&&!editing&&!confirm("선택한 자료의 모든 내역과 원본을 교체할까요?"))return;
       if(sourceFile&&!replaceId&&keep.some(r=>r.f===sourceFile.name&&fresh.some(x=>x.s===r.s&&x.m===r.m))){
@@ -1815,7 +1850,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     dlg.innerHTML = title(id ? "수정본으로 교체" : screenshot ? "캡쳐본 가져오기" : "정산서 가져오기") + `
     <p class=hint id=imageQuality>캡쳐본의 화질에 따라 글자나 금액을 잘못 읽거나 인식하지 못할 수 있어요. 저장 전에 원본과 비교해 주세요.</p>
     <label>${screenshot?"캡쳐본 선택":"엑셀·CSV, 캡쳐본 또는 PDF 선택"}<input id=chooseStatement type=file aria-describedby="imageQuality" accept="${screenshot?".png,.jpg,.jpeg,.webp,.heic,.heif,image/png,image/jpeg,image/webp,image/heic,image/heif":".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp"}" onchange="loadFile(this.files[0])"></label>
-    <small>입금월과 최종 금액을 확인하면 원본도 이 브라우저에 저장돼요.</small><div id=body></div>
+    <small>작품 분야와 입금월, 최종 금액을 확인하면 원본도 이 브라우저에 저장돼요.</small><div id=body></div>
     <div id=fileExtras><button id=bookPick>엑셀 미리보기 (.xlsx)</button>
     <details style="margin-top:16px"><summary>추가 설정${screenshot?"":" · 파일 연결"}</summary>
     <label class=checkLine><input type=checkbox id=detailImport>작품·플랫폼별 상세 입력</label>
@@ -2139,7 +2174,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   }
   const unchanged=()=>JSON.stringify(data)===(localStorage.getItem(key)||"[]");
   function flatten(parts,f,defaults){
-    return parts.flatMap(p=>p.lines.map(r=>({...r,f:f.name,m:r.m||p.m,s:r.s||p.source,kind:r.kind||defaults.kind,pen:r.pen||defaults.pen})));
+    return parts.flatMap(p=>p.lines.map(r=>({...r,f:f.name,m:r.m||p.m,s:r.s||p.source,kind:defaults.overrideKind||r.guide||!classified(r.kind)?defaults.kind:r.kind,pen:r.pen||defaults.pen})));
   }
   async function saveAuto(incoming,watch=null,background=false,source=file){
     if(!unchanged())return "다른 창에서 기록이 변경됐어요. 새로고침해 주세요.";
@@ -2196,7 +2231,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     return "";
   }
   async function showStatement(parts,f,handle,source,monthHint){
-    const defaults={kind:$("#importKind").value,pen:dlg.querySelector("[name=pen]").value.trim()};
+    const defaults={kind:$("#importKind").value,overrideKind:$("#importKind").dataset.override==="yes",pen:dlg.querySelector("[name=pen]").value.trim()};
     const watch=handle?{handle,source,monthHint,defaults,stamp:f.lastModified+":"+f.size,months:{}}:null;
     const incoming=()=>flatten(parts,f,defaults);
     let reason="";
@@ -2295,6 +2330,14 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       <button class=primary type=submit>확인</button>
     </form>`;
     const field=$("#publisherName");
+    const lines=parts?.flatMap(p=>p.lines||[])||[];
+    const detected=new Set(lines.map(kindOf));
+    const typed=lines.length>0&&lines.every(r=>classified(r.kind)&&!r.guide);
+    const suggested=detected.size===1&&classified(kindOf(lines[0]||{}))?kindOf(lines[0]):previousKind();
+    field.parentElement.insertAdjacentHTML("beforebegin",typed&&detected.size>1?
+      `<p class=hint>작품 분야 · ${[...detected].join(" / ")}<br>엑셀에 적힌 분야별로 저장해요.</p>`:
+      `<label>작품 분야 · 필수<select required id=confirmKind>${categoryOptions(suggested,true)}</select></label>
+       ${!typed&&lines.some(r=>classified(r.kind)&&!r.guide)?"<small>분야가 비어 있는 행에 적용해요.</small>":""}`);
     function sync(){
       field.setCustomValidity(field.value.trim()?"":"출판사 이름을 입력하세요.");
       if(royalty){
@@ -2307,6 +2350,9 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     field.oninput=sync;sync();
     $("#confirmBook").onsubmit=e=>{
       e.preventDefault();
+      const choice=$("#confirmKind")?.value;
+      $("#importKind").value=choice||kinds[0];
+      $("#importKind").dataset.override=typed&&choice&&choice!==suggested?"yes":"no";
       const source=multi?"":field.value.trim(),date=$("#depositMonth")?.value||"";
       const parsed=parts||unpack(wb,f,source,date);
       if(parsed?.some(p=>p.summary)&&parsed.some(p=>!p.summary)){
@@ -2336,6 +2382,8 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     $("#importKind").onchange=()=>{if($("#preview"))review()};
     dlg.querySelector("[name=pen]").oninput=()=>{if($("#preview"))review()};
     file = f;
+    $("#importKind").parentElement.hidden=isSheet(f);
+    $("#importKind").dataset.override="no";
     const quick=!handle&&!$("#detailImport").checked&&(!replaceId||data.filter(r=>r.id===replaceId).every(r=>r.quick));
     $("#fileExtras details").open=false;
     scanID++;
@@ -2372,9 +2420,9 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       if (file !== f || !body.isConnected) return;
       wb=workbookFor(f,buf);
       if(quick){
-        const groups=compactSheet(wb,f);
+        const groups=compactSheet(wb,f,true);
         quickForm(body,groups,f);
-        if(!groups.length)body.insertAdjacentHTML("afterbegin",'<p class=hint>자동으로 읽지 못한 세 항목만 입력해 주세요. 원본도 함께 보관해요.</p>');
+        if(!groups.length)body.insertAdjacentHTML("afterbegin",'<p class=hint>작품 분야와 출판사, 입금월, 최종 금액을 입력해 주세요. 원본도 함께 보관해요.</p>');
         return;
       }
       confirmSpreadsheet(f,handle);
@@ -2515,7 +2563,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
           const m=String(v).trim().match(/^(0?[1-9]|1[012])월?$/);
           return m?(/^\d{4}$/.test(y)?y+"-"+pad(m[1]):""):parseMonth(v);
         };
-        const kind=kinds.includes(get(9))?get(9):$("#importKind").value;
+        const kind=$("#importKind").dataset.override!=="yes"&&classified(get(9))?get(9):$("#importKind").value;
         const details={kind,pen:String(get(11)).trim(),...Object.fromEntries(keys.map(k=>[k,0]))};
         const origin=sh.name+" "+(j+sh.head+1)+"행";
         if(sh.wide){

@@ -331,3 +331,6 @@ dialog.backupDialog{width:min(500px,94%);line-height:1.6}
 .workList summary strong{display:block;color:var(--accent);margin:4px 0}
 .workList .row{justify-content:space-between}
 .workList .item>.jacket{flex:none}
+.quickRow select,.kindAll select{width:100%;min-width:0;margin-top:5px}
+.quickRow select:invalid,#confirmKind:invalid{border-color:var(--accent)}
+@media(min-width:601px){.quickRow{grid-template-columns:repeat(2,minmax(0,1fr))}}
