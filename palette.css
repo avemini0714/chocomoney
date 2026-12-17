@@ -304,3 +304,5 @@ dialog.backupDialog{width:min(500px,94%);line-height:1.6}
 #loginOpen{background:#fff9ec;color:#0f3f49;border:none;font-weight:700;min-width:108px}
 .locked .head{padding-block:14px}
 @media(max-width:540px){#welcome p{font-size:14px}#welcome .hero{min-height:262px}}
+#syncStatus{font-size:13px;line-height:1.5;margin:5px 0;word-break:keep-all;overflow-wrap:anywhere}
+#syncOpen{background:var(--primary);color:var(--onHero)}

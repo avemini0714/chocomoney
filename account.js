@@ -15,9 +15,10 @@
   async function api(path,body,token,method="POST"){
     const headers={apikey,"Content-Type":"application/json"};
     if(token)headers.Authorization="Bearer "+token;
-    const r=await fetch(endpoint+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)});
+    if(method==="PATCH")headers.Prefer="return=representation";
+    const r=await fetch(endpoint+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path.startsWith("/rest/v1/cm_vault")?90000:15000)});
     if(!r.ok)throw Error(String(r.status));
-    return r.status===204?null:r.json();
+    return r.status===204||r.status===201?null:r.json();
   }
   const allowed=recipient=>api("/rest/v1/rpc/cm_recovery_check",{recipient},session.access_token);
   const emailAction=(action,body)=>api("/auth/v1/"+action+"?redirect_to="+encodeURIComponent(home),body);
@@ -34,7 +35,7 @@
     const dialog=document.createElement("dialog");
     dialog.className="backupDialog";
     dialog.innerHTML=`<div class=row><h2>${titles[mode]}</h2><button class=plain>닫기</button></div>
-      <p class=hint>${mode==="admin"?"요청한 작가의 가입 이메일로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요.":mode==="request"||mode==="reset"?"현재는 프로젝트 팀 이메일로만 발송돼요. 로그인 비밀번호만 바뀌어요. 암호화 백업을 열려면 해당 백업의 비밀번호나 개인 복구 키가 필요해요.":"지금은 Supabase 프로젝트 팀 이메일로만 가입·복구 메일을 받을 수 있어요. 로그인하면 이 브라우저의 계정별 기록을 열어요. 예전 비회원 내역은 로그인 후 직접 가져올 수 있어요. 다른 기기와 자동 동기화되지 않아요."}</p>
+      <p class=hint>${mode==="admin"?"요청한 작가의 가입 이메일로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요.":mode==="request"||mode==="reset"?"현재는 프로젝트 팀 이메일로만 발송돼요. 로그인 비밀번호만 바뀌어요. 암호화 백업을 열려면 해당 백업의 비밀번호나 개인 복구 키가 필요해요.":"지금은 Supabase 프로젝트 팀 이메일로만 가입·복구 메일을 받을 수 있어요. 로그인하면 이 브라우저의 계정별 기록을 열어요. 예전 비회원 내역은 로그인 후 직접 가져올 수 있어요. 기기 간 동기화는 로그인 후 설정하세요."}</p>
       <form>
       ${mode!=="reset"?'<label>이메일<input type=email required name=email autocomplete=email></label>':""}
       ${["login","signup","reset"].includes(mode)?`<label>비밀번호<input required name=pass type=password autocomplete="${mode==="login"?"current-password":"new-password"}" ${mode==="login"?"":'minlength=12 placeholder="12자 이상"'}></label>`:""}
@@ -78,9 +79,15 @@
     };
   }
   function loadApp(){
-    const script=document.createElement("script");script.src="backup.js?v=29";
+    const script=document.createElement("script");script.src="backup.js?v=30";
     script.onload=()=>{
-      const app=document.createElement("script");app.src="app.js?v=29";document.body.append(app);
+      const app=document.createElement("script");app.src="app.js?v=30";document.body.append(app);
+      const sync=document.createElement("script");sync.src="sync.js?v=30";
+      sync.onload=()=>startSync((path,body,method)=>{
+        if(!session||root.classList.contains("locked"))throw Error();
+        return api("/rest/v1/cm_vault"+path,body,session.access_token,method);
+      });
+      document.body.append(sync);
     };
     document.body.append(script);
   }

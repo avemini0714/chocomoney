@@ -116,7 +116,7 @@ const moneyStore = (() => {
     check(!refs.size);
     return `정산 ${notes.length}건 · 원본 ${files.length-covers}개 · 표지 ${covers}개 · 종소세 자료 ${taxes.length}건 · 입금 확인 ${receipts.length+bank.length}건 · 최소 입금액 설정 ${rules.length}건`;
   }
-  async function create(password,status){
+  async function collect(){
     active();
     const settings=snapshot(prefix),notes=JSON.parse(localStorage.getItem(prefix+keys[0])||"[]");
     const refs=new Set(notes.map(r=>r.original).filter(Boolean));
@@ -130,6 +130,10 @@ const moneyStore = (() => {
     }
     const manifest={settings,files,date:Date.now()};
     const counts=validate(manifest);
+    return {manifest,counts,blobs};
+  }
+  async function create(password,status){
+    const {manifest,counts,blobs}=await collect(),{files,settings}=manifest;
     const bytes=encoder.encode(JSON.stringify(manifest)),header=random(132);
     header.set(magic);
     new DataView(header.buffer).setUint32(32,bytes.length+16);
@@ -184,19 +188,22 @@ const moneyStore = (() => {
     check(pos===file.size);
     return {manifest,counts,contents};
   }
-  async function restore(result,before,claim=null){
+  async function restore(result,before,claim=null,sync=null){
     const next="cm."+crypto.randomUUID()+".";
     const {settings}=result.manifest;
     try{
       for(let i=0;i<2;i++)await entries(next,i,result.contents[i]);
       active();check(JSON.stringify(snapshot(prefix))===JSON.stringify(before));
       for(const [k,v] of settings)localStorage.setItem(next+k,v);
+      if(sync)await sync.check();
+      active();check(JSON.stringify(snapshot(prefix))===JSON.stringify(before));
       claim?.();
       try{localStorage.setItem(pointer,next)}
       catch(error){if(claim)localStorage.removeItem(claimed);throw error}
     }catch(e){removeDataset(next,settings);throw e}
+    if(sync)sync.commit();
     removeDataset(prefix,before);
-    try{sessionStorage.setItem("chocomoney.restored",claim?"guest":"yes")}catch{}
+    try{sessionStorage.setItem("chocomoney.restored",sync?"sync":claim?"guest":"yes")}catch{}
     location.reload();
   }
   window.addEventListener("storage",e=>{if(e.key===pointer)location.reload()});
@@ -363,12 +370,13 @@ const moneyStore = (() => {
   }
   $("backupOpen").onclick=openBackup;
   if(sessionStorage.getItem("chocomoney.restored")){
+    const synced=sessionStorage.getItem("chocomoney.restored")==="sync";
     const guest=sessionStorage.getItem("chocomoney.restored")==="guest";
     sessionStorage.removeItem("chocomoney.restored");
     const message=document.createElement("p");
     message.setAttribute("role","status");
-    message.textContent=guest?"비회원 자료를 가져왔어요. 정산 내역을 확인하세요.":"백업을 복원했어요. 정산 내역에서 원본을 확인하세요.";
+    message.textContent=synced?"다른 기기의 정산 자료를 동기화했어요.":guest?"비회원 자료를 가져왔어요. 정산 내역을 확인하세요.":"백업을 복원했어요. 정산 내역에서 원본을 확인하세요.";
     $("backupOpen").after(message);
   }
-  return {prefix};
+  return {prefix,collect,validate,restore,active};
 })();

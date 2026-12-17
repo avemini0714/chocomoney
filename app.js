@@ -358,7 +358,7 @@
     const original = store.get(name);
     viewer.innerHTML = `<div class=row><h2>작품 표지</h2><button class=plain aria-label="닫기" id=closeCover>닫기</button></div>
  <div id=picture></div><h2 style="overflow-wrap:anywhere">${esc(name)}</h2>
- <p class=muted>${practice ? "예시 표지는 새로고침하면 초기화돼요." : "분야와 제목이 같은 작품에 함께 표시돼요. 이 브라우저에만 저장되며 엑셀에는 포함되지 않아요."}</p>
+ <p class=muted>${practice ? "예시 표지는 새로고침하면 초기화돼요." : "분야와 제목이 같은 작품에 함께 표시돼요. 동기화를 켜면 표지도 함께 옮겨져요. 엑셀에는 포함되지 않아요."}</p>
  <input hidden type=file id=pickCover accept="image/jpeg,image/png,image/webp">
  <p id=coverStatus role=status></p>
  <div class="flex wrap"><button id=selectCover>${original ? "표지 변경" : "이미지 선택"}</button>${original ? '<button id=deleteCover class="plain danger">표지 삭제</button>' : ""}<button id=saveCover class="primary right" disabled>저장</button></div>`;
@@ -422,6 +422,7 @@
             else table2.delete(name);
           });
         }
+        if(!practice)window.dispatchEvent(new Event("moneychange"));
         if (original) URL.revokeObjectURL(original);
         if (blob) store.set(name, URL.createObjectURL(blob));
         else store.delete(name);
@@ -824,6 +825,7 @@
       else {
         try {
           localStorage.setItem(ruleKey, JSON.stringify([...next]));
+          window.dispatchEvent(new Event("moneychange"));
           realRules = next;
         } catch {
           return alert("설정 저장에 실패했어요.");
@@ -924,6 +926,7 @@
     else {
       try {
         localStorage.setItem(paymentsKey, JSON.stringify(next));
+        window.dispatchEvent(new Event("moneychange"));
         savedPayments = next;
       } catch {
         alert("입금 상태를 저장하지 못했어요. 저장 공간을 확인해 주세요.");
@@ -1089,7 +1092,7 @@ ${annualView()}<section><div class="row wrap"><h2>대조 자료 추가</h2></div
 <details style="margin-top:15px"><summary>직접 입력한 자료 확인 \xB7 수정 (${groups.length}개 그룹)</summary>${groups.map((g) => `<section style="margin-top:16px"><div class="row wrap"><h2 style="overflow-wrap:anywhere">${esc(g.payer)} <small>${g.type}</small></h2><span class="pill ${g.status === "일치" ? "" : "danger"}">${g.status}</span></div>
 <div class=scroll><table><thead><tr><th>구분</th>${metrics.map((n) => `<th class=amount>${n}</th>`).join("")}</tr></thead><tbody>${[...g.totals, g.diff].map((a, j) => `<tr><td>${sides[j] || "홈택스 − 내 기록"}</td>${a.map((n) => `<td class="amount ${j === 2 && n ? "danger" : ""}">${j === 2 && n == null ? "—" : fmt(n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
 <details style="margin-top:14px"><summary>자료 확인 \xB7 수정 (${g.items.flat().length}건)</summary>${g.items.flat().map((r) => `<div class="item row wrap"><div style="overflow-wrap:anywhere">${sides[r.side]} \xB7 ${fmt(r.amounts[0])}<br><small>${r.estimated ? "3.3% 예상액 \xB7 " : ""}${esc(r.note)}</small></div><button onclick="taxForm(${r.side},${r.i})">수정</button></div>`).join("")}</details></section>`).join("")}
-</details><footer>비교 결과는 입력한 자료 기준이에요. 미입력은 0원과 구분해요. 신고 오류를 확정하거나 신고서를 제출하지 않아요.<br>${demo ? "예시 변경은 새로고침하면 초기화돼요." : "이 브라우저에만 저장돼요. 정산서 수정 후 대조 자료도 따로 갱신하세요."}</footer>`;
+</details><footer>비교 결과는 입력한 자료 기준이에요. 미입력은 0원과 구분해요. 신고 오류를 확정하거나 신고서를 제출하지 않아요.<br>${demo ? "예시 변경은 새로고침하면 초기화돼요." : "정산서 수정 후 대조 자료도 따로 갱신하세요."}</footer>`;
     $("#ty").onchange = (e) => {
       taxYear = Number(e.target.value);
       taxPage();
@@ -1151,6 +1154,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       else {
         try {
           localStorage.setItem(taxKey, JSON.stringify(list));
+          window.dispatchEvent(new Event("moneychange"));
           actual = list;
         } catch {
           return alert("저장할 수 없어요.");
@@ -1248,6 +1252,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       const target=demo?practiceBank:bank,next=new Map(target);
       if(n==null)next.delete(id);else next.set(id,n);
       if(!demo)try{localStorage.setItem(bankKey,JSON.stringify([...next]))}catch{return alert("저장 공간을 확인해 주세요.")}
+      window.dispatchEvent(new Event("moneychange"));
       if(n==null)target.delete(id);else target.set(id,n);
       dlg.close();render();
     };
@@ -1293,7 +1298,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
 ${books.map(([title2, n], i) => `<div class="flex item">${coverButton(title2, i)}<div style="min-width:0;overflow-wrap:anywhere"><b>${esc(title2)}</b><br><small>${esc([...new Set(a.filter((r) => workName(r) === title2).map((r) => r.s))].join(" \xB7 "))}</small></div><div class="right amount"><b>${won(n)}</b><div class=track><div style="width:${Math.max(0, n) / Math.max(1, books[0][1]) * 100}%"></div></div></div></div>`).join("")}
 ${workRoyalties.length?`<p class=hint>정산서 로열티 · 선인세와 원천세 차감 전</p>${workRoyalties.map(([name,n],i)=>`<div class="flex item">${coverButton(name,books.length+i)}<b style="overflow-wrap:anywhere">${esc(name)}</b><span class=right>${won(Math.round(n*100)/100)}</span></div>`).join("")}`:""}</section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
-${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "이 브라우저에만 저장돼요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
+${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "동기화 상태는 상단에서 확인하세요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
     if (tab && all.length) search(find);
     icons();
   }
@@ -1597,6 +1602,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
   function persist(a) {
     try {
       localStorage.setItem(key, JSON.stringify(a));
+      window.dispatchEvent(new Event("moneychange"));
       const previous=data;
       data = a;
       for(const id of new Set(previous.map(r=>r.original).filter(Boolean)))discardOriginal(id);
@@ -1885,6 +1891,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         try{
           if(remember)localStorage.setItem(prefsKey,JSON.stringify(settings));
           else localStorage.removeItem(prefsKey);
+          window.dispatchEvent(new Event("moneychange"));
         }catch{}
       };
     }
