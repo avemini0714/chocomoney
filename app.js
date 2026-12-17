@@ -1209,6 +1209,7 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
  <strong id=annualTotal>${won(sum(entries))}</strong></div>
  <div class="flex split wrap">${kinds.filter((k) => entries.some((r) => kindOf(r) === k)).map((k) => `<div><small>${k}</small><br><b>${won(sum(entries.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</div>
  </div>
+ <button class=plain onclick="document.getElementById('annualPlatforms').scrollIntoView()">플랫폼별 연간 합계 보기 ↓</button>
  <button class=plain onclick="document.getElementById('workPanel').scrollIntoView()">작품별 수입 보기 ↓</button>
  <details><summary>1월~12월 중 ${yearMonths.length}개월 기록 \xB7 월별 합계 보기</summary>
  <div class=monthGrid>${Array.from({ length: 12 }, (_, i) => {
@@ -1221,8 +1222,58 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
   const practiceBank=new Map(), bank=new Map(JSON.parse(localStorage.getItem(bankKey)||"[]"));
   let bankRows=[];
   function platformName(x){
-    const name=String(x??"").trim().replace(/\s+/g," ");
-    return new Map([["네이버시리즈","네이버 시리즈"],["카카오페이지","카카오페이지"],["리디북스","리디"],["리디","리디"]]).get(name.replace(/\s/g,""))||name;
+    const name=norm(x).replace(/\s+/g," ");
+    return new Map([["네이버시리즈","네이버 시리즈"],["시리즈","네이버 시리즈"],["카카오페이지","카카오페이지"],["리디북스","리디"],["리디","리디"]]).get(name.replace(/\s/g,""))||name;
+  }
+  // Platform settlement amounts are independent of the author's bank receipts.
+  async function annualPlatforms(all,months,selected){
+    const panel=$("#annualPlatforms");
+    if(!panel)return;
+    const year=selected.slice(0,4),byYear=new Map();
+    for(const m of months)if(!byYear.has(m.slice(0,4)))byYear.set(m.slice(0,4),m);
+    const amounts=[],netOnly=[],unknown=[];
+    for(const r of all){
+      if(!r.m.startsWith(year+"-"))continue;
+      let parts=[r];
+      if(r.quick){
+        const match=!r.guide&&r.original?matchOriginal(r,await loadWorks(r.original)):null;
+        if(!panel.isConnected)return;
+        const guide=r.guide||match?.guide;
+        parts=guide?guide.platforms.map(v=>({platform:v.name,platformAmount:v.amount})):match?.works||[];
+      }
+      let missing=!parts.length;
+      for(const v of parts){
+        const p=platformName(v.platform);
+        if(!p||p==="플랫폼 미지정"||p==="소계 조정"){
+          if(v.n||v.platformAmount)missing=true;
+          continue;
+        }
+        const row={p,m:r.m,s:r.s};
+        if(Number.isFinite(v.platformAmount))amounts.push({...row,n:v.platformAmount});
+        else if(Number.isFinite(v.n))netOnly.push({...row,n:v.n});
+        else missing=true;
+      }
+      if(missing)unknown.push(r);
+    }
+    const money=n=>won(Math.round(n*100)/100);
+    function breakdown(list){
+      const totals=group(list,"p");
+      return totals.map(([name,value])=>{
+        const lines=list.filter(v=>v.p===name);
+        const monthly=group(lines,"m").sort(([a],[b])=>a.localeCompare(b));
+        const publishers=group(lines,"s");
+        const pairs=(items,month=false)=>items.map(([key,n])=>`<div class=pair><span>${month?Number(key.slice(5))+"월":esc(key)}</span><b>${money(n)}</b></div>`).join("");
+        return `<details class=platformDetail><summary><span>${esc(name)}</span><b>${money(value)}</b></summary>
+          <div class=platformSplit><div><strong>월별 합계</strong>${pairs(monthly,true)}</div><div><strong>출판사별 합계</strong>${pairs(publishers)}</div></div></details>`;
+      }).join("");
+    }
+    panel.innerHTML=`<div class="row wrap"><h2>플랫폼별 연간 합계</h2>
+      <select aria-label="플랫폼 정산 연도" onchange="changeMonth(this.value)">${[...byYear].map(([y,m])=>`<option value="${esc(m)}" ${year===y?"selected":""}>${esc(y)}년</option>`).join("")}</select></div>
+      <small>등록한 입금월 기준으로 1월부터 12월까지 모든 출판사의 플랫폼 정산액을 더했어요. 실제 입금액과 다를 수 있어요.</small>
+      ${amounts.length?`<div class="row wrap platformSum"><b>전체 플랫폼 · ${new Set(amounts.map(v=>v.p)).size}곳</b><strong>${money(sum(amounts))}</strong></div>
+      <small>플랫폼 이름을 누르면 월별·출판사별 금액을 볼 수 있어요.</small>${breakdown(amounts)}`:"<p>이 연도에 확인된 플랫폼 정산액이 없어요.</p>"}
+      ${netOnly.length?`<h3>플랫폼 정산액이 없는 내역</h3><small>작가 정산액만 확인돼 위 합계와 따로 표시해요.</small>${breakdown(netOnly)}`:""}
+      ${unknown.length?`<details class=hint><summary>플랫폼 확인 필요 · ${unknown.length}건</summary>플랫폼을 확인할 수 없는 금액은 합계에서 제외했어요.${unknown.map(r=>`<p>${esc(r.m)} · ${esc(r.s)} · ${esc(r.f)}</p>`).join("")}</details>`:""}`;
   }
   function publishers(raw, projected, verified){
     const names=[...new Set([...raw,...projected].map(r=>r.s))];
@@ -1320,18 +1371,21 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
       return {t,n,allocated:true,royalty:royalties.get(t)};
     });
   }
-  function splitWork(r,groups){
-    if(!r.quick)return r.t==="정산 합계"?[]:[r];
+  function matchOriginal(r,groups){
     // Old records combined every category. New imports retain their original group even after edits.
     const original=r.editSource||r;
     const candidates=groups.map(g=>{
       if(!r.sourceKind||!g.works)return g;
-      const works=g.works.filter(v=>kindOf(v)===r.sourceKind);
+      const works=g.works.filter(v=>kindOf(v)===r.sourceKind&&(r.sourcePen==null||penOf(v)===r.sourcePen));
       return {...g,works,n:sum(works)};
     }).filter(g=>g.n===original.n);
     const exact=candidates.filter(g=>g.m===original.m&&g.s===original.s);
     const sameMonth=candidates.filter(g=>g.m===original.m);
-    const match=exact.length===1?exact[0]:sameMonth.length===1?sameMonth[0]:candidates.length===1?candidates[0]:null;
+    return exact.length===1?exact[0]:sameMonth.length===1?sameMonth[0]:candidates.length===1?candidates[0]:null;
+  }
+  function splitWork(r,groups){
+    if(!r.quick)return r.t==="정산 합계"?[]:[r];
+    const match=matchOriginal(r,groups);
     const guide=r.guide||match?.guide;
     const parts=guide?guideShares(guide):match?.works;
     if(!parts?.length||parts.some(v=>!norm(v.t)||/^(합계|총계|소계|정산합계)$/.test(cleanHeader(v.t))))return [];
@@ -1417,10 +1471,13 @@ ${r.previousAmounts && r.amounts[1] == null && r.previousAmounts.slice(1).some((
     const hero = () => `<section class=hero><span class=snowfall aria-hidden=true></span>${art}<div><div>${displayMonth.slice(0, 4)}년 ${+displayMonth.slice(5)}월 수입</div><div class=total>${won(total)}</div></div><div class="flex facts"><div><small>작품</small><br><b id=monthlyWorks>${a.length?"…":"0편"}</b></div><div><small>정산처</small><br><b>${src.length}곳</b></div></div></section>`;
     main.innerHTML = `<div class="row top"><h1>${tab ? "정산 내역" : "한눈에 보기"}</h1>${all.length ? `<select class=right aria-label="정산월" onchange="changeMonth(this.value)">${tab ? '<option value="">전체 기간</option>' : ""}${opts(months, month)}</select>` : ""}<button onclick="editRow(-1)">직접 입력</button><button class=primary onclick="upload(null,true)"><i data-lucide=screenshot></i>캡쳐본</button><button onclick="upload()"><i data-lucide=upload></i>엑셀·정산서 가져오기</button>${!demo&&all.length?'<button class="editBtn manageNotes" onclick="manageNotes()">등록한 정산서 수정</button>':""}</div>` + (!all.length ? `${receipts().length ? balances(states) : ""}<div class="grid firstUse">${tab ? "" : hero()}<section class=empty><i data-lucide=file-spreadsheet style="width:50px;height:50px;color:var(--ink)"></i><h2>첫 정산서를 등록해 보세요</h2><p class=muted>위에서 직접 입력하거나 캡쳐본을 올려 보세요.<br>쓰던 엑셀이나 CSV도 그대로 가져올 수 있어요.</p><button onclick="template()"><i data-lucide=download></i>연습용 엑셀 받기</button></section></div>` : tab ? `<section><button class=plain onclick="page(0,true);document.getElementById('workPanel')?.scrollIntoView()">작품별 수입 보기</button><div class="row wrap"><input type=search placeholder="작품, 출판사, 플랫폼 검색" value="${esc(find)}" oninput="search(this.value)"><button onclick="saveFile()"><i data-lucide=download></i>검색 결과 엑셀 저장</button><button class="editBtn settings" onclick="configure()">최소 입금액 설정</button></div><div id=result></div></section>` : `${incomeSummary(all, months, projected)}<div class=grid>${hero()}
 <section><div class=row><h2>월별 수입</h2><small>최근 6개월 \xB7 만원</small></div><div class=chart>${series.map(([m, n], i) => `<div class=col title="${m} \xB7 ${won(n)}"><strong style="color:${i === 5 ? "var(--link)" : "inherit"}">${(n / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}</strong><div class=bar style="--amount:${Math.abs(n) / max};height:${Math.abs(n) / max * 124}px;background:${n < 0 ? "#d47967" : i === 5 ? "var(--accent)" : "var(--past)"}"></div><span>${+m.slice(5)}월</span></div>`).join("")}</div></section></div>
-<section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section id=workPanel><h2>작품별 수입</h2><small>저장된 정산서를 읽고 있어요…</small></section>
+<section class="row wrap" style="margin-top:20px"><h2>분야별 수입</h2>${kinds.filter((k) => a.some((r) => kindOf(r) === k)).map((k) => `<div class="flex"><span class=pill>${k}</span><b>${won(sum(a.filter((r) => kindOf(r) === k)))}</b></div>`).join("")}</section><section id=annualPlatforms><h2>플랫폼별 연간 합계</h2><small>정산서를 확인하고 있어요…</small></section>${publishers(raw,a,verified)}${balances(states)}<div class="grid lower"><section id=workPanel><h2>작품별 수입</h2><small>저장된 정산서를 읽고 있어요…</small></section>
 <section><h2>정산처별 비중</h2><div class=ring style="background:${pos ? "conic-gradient(" + src.map(([s, n], i) => colors[i % 6] + " " + start + "% " + (start += 100 * Math.max(n, 0) / pos) + "%").join(",") + ")" : "#eee"}"><div><small>정산처</small><h2>${src.length}곳</h2></div></div>
 ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="background:${colors[i % 6]}"></span>${esc(s)}<small>${pos ? (100 * Math.max(0, n) / pos).toFixed(1) : 0}%</small><b class="right amount">${won(n)}</b></div>`).join("")}${src.some((x) => x[1] < 0) ? "<small>비중은 양수인 정산처 기준입니다.</small>" : ""}</section></div>` + ledger(all.filter((r) => r.m <= month)) + `<section style="margin-top:20px"><h2>이번 달 내역 \xB7 자동 이월 적용 전</h2>${records(raw)}</section>`) + `<footer>${demo ? "예시 데이터를 보고 있어요. 가져온 정산서는 ‘내 정산’에만 저장돼요." : "동기화 상태는 상단에서 확인하세요. 브라우저 데이터를 지우기 전에 상단에서 암호화 백업을 저장하세요."}</footer>`;
-    if(!tab&&all.length)workPanel(projected,displayMonth);
+    if(!tab&&all.length){
+      workPanel(projected,displayMonth);
+      annualPlatforms(all,months,displayMonth);
+    }
     if (tab && all.length) search(find);
     icons();
   }
@@ -1651,11 +1708,12 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
     const groups=new Map();
     for(const r of rows){
       const sourceKind=kindOf(r);
-      const key=JSON.stringify([r.s,r.m,byKind?sourceKind:null]);
-      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,kind:sourceKind,sourceKind,n:0,gross:0,tax:0,pens:new Set(),works:[],issues:0,planned:parts[0].planned});
+      const sourcePen=byKind&&!r.allocated&&!parts[0].royalty?penOf(r):null;
+      const key=JSON.stringify([r.s,r.m,byKind?sourceKind:null,sourcePen]);
+      if(!groups.has(key))groups.set(key,{s:r.s,m:r.m,kind:sourceKind,sourceKind,sourcePen,n:0,gross:0,tax:0,pens:new Set(),works:[],issues:0,planned:parts[0].planned});
       const g=groups.get(key);
       g.n+=r.n;g.pens.add(penOf(r));
-      g.works.push({t:r.t,n:r.n,kind:r.kind,allocated:r.allocated});
+      g.works.push({t:r.t,n:r.n,kind:r.kind,pen:penOf(r),allocated:r.allocated,platform:r.platform,platformAmount:r.platformAmount});
       for(const k of ["gross","tax"])g[k]=g[k]==null||r[k]==null?null:g[k]+r[k];
       if(r.royaltyNote)g.issues++;
     }
@@ -1679,7 +1737,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
       <label>출판사<input name=s required value="${esc(g.s)}" placeholder="출판사 이름"></label>
       <label>입금월<input name=m type=month required value="${esc(g.m)}"></label>
       <label>최종 금액 (원)<input name=n type=text inputmode=numeric required placeholder="실제 받은 금액" value="${g.n==null?"":g.n.toLocaleString("ko-KR")}"></label>
-      ${many&&g.works?.length?`<small>작품 · ${esc([...new Set(g.works.map(w=>w.t).filter(Boolean))].slice(0,3).join(", ")||"제목 미확인")}</small>`:""}
+      ${many&&g.works?.length?`<small>${g.pen?esc(g.pen)+" · ":""}작품 · ${esc([...new Set(g.works.map(w=>w.t).filter(Boolean))].slice(0,3).join(", ")||"제목 미확인")}</small>`:""}
       <small class=quickCalc></small>${guideView(g.guide)}
       ${g.issues?`<small>파일 소계와 다른 ${g.issues}곳은 판매처별 인세를 합산했어요.</small>`:""}
       </div>`).join("")}
@@ -1707,7 +1765,7 @@ ${src.map(([s, n], i) => `<div class="flex legend"><span class=dot style="backgr
         return next;
       }
       return {...old,s,m,n,...v,guide:g.guide,quick:true,t:"정산 합계",f:sourceFile?.name||old?.f||"직접 입력",
-        pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind,sourceKind:g.sourceKind,isNet:true};
+        pen:old?.pen??(g.mixed?"":g.pen||(!demo&&pen)||""),kind,sourceKind:g.sourceKind,sourcePen:g.sourcePen,isNet:true};
     });
     form.oninput=e=>{
       if(e)e.target.dataset.user=1;
