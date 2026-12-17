@@ -307,9 +307,7 @@
     return d.getFullYear() + "-" + pad(d.getMonth() + 1);
   };
   var current = now.getFullYear() + "-" + pad(now.getMonth() + 1);
-  var titles = ["달빛을 걷는 시간", "여름의 끝에서", "마지막 도서관", "오늘도 고양이와"];
-  var sources = ["리디", "카카오페이지", "네이버 시리즈", "교보문고"];
-  var sample = [135, 177, 154, 216, 193, 254].flatMap((a, i) => [102, 76, 48, 28].map((b, j) => ({ m: offset(current, i - 5), t: titles[j], platform:sources[j],s:["달빛출판사","구름스튜디오","달빛출판사","구름스튜디오"][j], n: Math.round(a * b / 254 * 100) * 100, f: "예시 정산서.xlsx" })));
+  var sample = exampleRows(current,offset);
   var art = document.getElementById("bird").innerHTML;
   var colors = ["var(--slice1)", "var(--slice2)", "var(--slice3)", "var(--slice4)", "var(--slice5)", "var(--slice6)"];
   var realImages = /* @__PURE__ */ new Map();
@@ -443,9 +441,6 @@
     };
     viewer.showModal();
   };
-  function cover(i) {
-    return `<svg class=book viewBox="0 0 34 45" style="background:${["var(--cover1)", "var(--cover2)", "var(--cover3)", "var(--cover4)"][i % 4]}"><circle cx="${i % 2 ? 11 : 23}" cy="14" r="6" fill="#ffe5ad"/><path d="M0 33Q14 ${i % 2 ? 12 : 23} 34 30V45H0" fill="#ffffff59"/><path d="M0 39Q18 37 34 24V45H0" fill="#132f42a6"/><path stroke="#fff9" d="M6 5H28M12 40H24"/></svg>`;
-  }
   function group(a, k) {
     let map = /* @__PURE__ */ new Map();
     for (let r of a) map.set(r[k], (map.get(r[k]) || 0) + r.n);
@@ -814,7 +809,7 @@
   var realRules = new Map(JSON.parse(localStorage.getItem(ruleKey) || "[]"));
   var practiceRules = /* @__PURE__ */ new Map([["봄날출판사", 5e4]]);
   var rules = () => demo ? practiceRules : realRules;
-  sample.push({ s: "봄날출판사", t: "숲의 편지", n: 18e3, m: offset(current, -1), f: "이월 예시.xlsx" }, { s: "봄날출판사", t: "파란 우체통", n: 12e3, m: current, f: "이월 예시.xlsx" });
+
   function configure() {
     const names = [.../* @__PURE__ */ new Set([...rows().map((r) => r.s), ...rules().keys()])].sort();
     dlg.innerHTML = title("출판사별 최소 입금액") + `<p class=hint>${demo ? "예시 설정은 새로고침하면 초기화돼요. " : ""}같은 정산처의 모든 작품을 월별로 합산해요. 한 번 이월된 금액은 입금 확인 후에 수입으로 반영해요. 빈칸이나 0은 자동 이월을 끕니다.</p><form id=limits><div class=fields>${names.map((s) => `<label>${esc(s)} (원)<input type=number min=0 max=9007199254740991 inputmode=numeric placeholder="예) 50000" value="${rules().get(s) || ""}"></label>`).join("")}</div><p class=muted>저장하면 과거 내역부터 다시 계산해요. 이월이나 이월금 수령을 직접 입력한 달은 해당 출판사의 수동 기록을 우선해요. MG\xB7선인세 신규 수령액은 기준에서 제외해요.</p><button style="margin-top:18px" class="right primary">기준 저장</button></form>`;
@@ -998,7 +993,7 @@
   var kindOf = (r) => kinds.includes(r.kind) ? r.kind : "미분류";
   var workName = (r) => kindOf(r) + " \xB7 " + r.t;
   sample.forEach(r=>{r.platform ||= "리디";r.platformAmount=r.n-delta(r)});
-  sample.forEach((r) => r.kind = [titles[1], titles[3], "파란 우체통"].includes(r.t) ? "웹툰" : "웹소설");
+
   var methods = ["정산서 금액 사용", "매출에서 먼저 차감", "작가 몫에서 차감"];
   function inspectFields(r) {
     return `<details id=verify style="margin:15px 0" ${r.method ? "open" : ""}><summary>계약 조건으로 검산하기 (선택)</summary>

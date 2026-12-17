@@ -79,10 +79,10 @@
     };
   }
   function loadApp(){
-    const script=document.createElement("script");script.src="backup.js?v=30";
+    const script=document.createElement("script");script.src="backup.js?v=31";
     script.onload=()=>{
-      const app=document.createElement("script");app.src="app.js?v=30";document.body.append(app);
-      const sync=document.createElement("script");sync.src="sync.js?v=30";
+      const app=document.createElement("script");app.src="app.js?v=31";document.body.append(app);
+      const sync=document.createElement("script");sync.src="sync.js?v=31";
       sync.onload=()=>startSync((path,body,method)=>{
         if(!session||root.classList.contains("locked"))throw Error();
         return api("/rest/v1/cm_vault"+path,body,session.access_token,method);
@@ -136,6 +136,7 @@
       root.classList.remove("locked");
       loadApp();
     }
+    if(!user)showExample($("exampleBody"));
     if(recovery){open("reset");return}
     if(fragment.has("error")){open("request","인증 링크가 만료되었거나 유효하지 않아요.");return}
     if(fragment.get("type")==="signup"&&!user){open("login","이메일 인증을 마쳤어요.");return}
