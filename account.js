@@ -17,7 +17,11 @@
     if(token)headers.Authorization="Bearer "+token;
     if(method==="PATCH")headers.Prefer="return=representation";
     const r=await fetch(endpoint+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path.startsWith("/rest/v1/cm_vault")?90000:15000)});
-    if(!r.ok)throw Error(String(r.status));
+    if(!r.ok){
+      const error=Error(String(r.status));
+      if(path.startsWith("/auth/v1/"))error.code=(await r.json().catch(()=>null))?.error_code;
+      throw error;
+    }
     return r.status===204||r.status===201?null:r.json();
   }
   const allowed=recipient=>api("/rest/v1/rpc/cm_recovery_check",{recipient},session.access_token);
@@ -30,18 +34,25 @@
     if(token)await api("/auth/v1/logout?scope=local",null,token).catch(()=>{});
     location.replace("./");
   }
-  const titles={login:"로그인",signup:"회원가입",request:"로그인 비밀번호 찾기",admin:"관리자 · 복구 링크 발송",reset:"새 로그인 비밀번호 설정"};
+  const titles={login:"로그인",signup:"회원가입",resend:"가입 인증 메일 다시 받기",request:"로그인 비밀번호 찾기",admin:"관리자 · 복구 링크 발송",reset:"새 로그인 비밀번호 설정"};
   function open(mode="login",message=""){
     const dialog=document.createElement("dialog");
     dialog.className="backupDialog";
     dialog.innerHTML=`<div class=row><h2>${titles[mode]}</h2><button class=plain>닫기</button></div>
-      <p class=hint>${mode==="admin"?"요청한 작가의 가입 이메일로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요.":mode==="request"||mode==="reset"?"현재는 프로젝트 팀 이메일로만 발송돼요. 로그인 비밀번호만 바뀌어요. 암호화 백업을 열려면 해당 백업의 비밀번호나 개인 복구 키가 필요해요.":"지금은 Supabase 프로젝트 팀 이메일로만 가입·복구 메일을 받을 수 있어요. 로그인하면 이 브라우저의 계정별 기록을 열어요. 예전 비회원 내역은 로그인 후 직접 가져올 수 있어요. 기기 간 동기화는 로그인 후 설정하세요."}</p>
+      <p class=hint>${{
+        login:"이메일 인증을 마친 계정으로 로그인해 주세요. 다른 기기에서는 로그인 후 동기화를 설정하세요.",
+        signup:"가입할 이메일과 12자 이상의 비밀번호를 입력하세요. 받은 메일에서 인증 링크를 열어야 로그인할 수 있어요.",
+        resend:"가입할 때 사용한 이메일을 입력하세요. 새 메일이 오면 가장 최근의 인증 링크를 열어 주세요.",
+        request:"가입 이메일로 비밀번호 변경 링크를 요청해요. 동기화 암호와 백업 비밀번호는 변경되지 않아요.",
+        reset:"로그인 비밀번호만 변경돼요. 동기화 암호와 백업 비밀번호는 그대로예요.",
+        admin:"가입한 주소로만 로그인 복구 링크를 보내요. 정산 자료와 백업 키는 열람할 수 없어요."
+      }[mode]}</p>
       <form>
       ${mode!=="reset"?'<label>이메일<input type=email required name=email autocomplete=email></label>':""}
       ${["login","signup","reset"].includes(mode)?`<label>비밀번호<input required name=pass type=password autocomplete="${mode==="login"?"current-password":"new-password"}" ${mode==="login"?"":'minlength=12 placeholder="12자 이상"'}></label>`:""}
       ${mode==="signup"||mode==="reset"?'<label>비밀번호 확인<input type=password name=again required autocomplete=new-password></label>':""}
       <button class=primary>${mode==="admin"||mode==="request"?"복구 링크 보내기":titles[mode]}</button></form>
-      <p role=status></p>${mode==="login"?'<div class="flex wrap"><button data-page=signup>회원가입</button><button class=plain data-page=request>비밀번호 찾기</button></div>':""}`;
+      <p role=status></p>${mode==="login"?'<div class="flex wrap"><button data-page=signup>회원가입</button><button class=plain data-page=request>비밀번호 찾기</button><button class=plain data-page=resend>인증 메일 다시 받기</button></div>':['signup','resend','request'].includes(mode)?'<div class="flex wrap"><button class=plain data-page=login>로그인으로 돌아가기</button>'+(mode==="signup"?'<button class=plain data-page=resend>인증 메일 다시 받기</button>':'')+'</div>':""}`;
     document.body.append(dialog);dialog.showModal();
     dialog.onclose=()=>dialog.remove();
     dialog.querySelector("button").onclick=()=>dialog.close();
@@ -60,9 +71,9 @@
           sessionStorage.setItem(sessionName,JSON.stringify({access_token:result.access_token,expires_at:result.expires_at}));
           location.reload();return;
         }
-        if(mode==="signup"){
-          await emailAction("signup",{email,password});
-          status.textContent="가입 이메일로 받은 인증 링크를 열고 로그인해 주세요. 이미 가입했다면 비밀번호 찾기를 이용하세요.";
+        if(mode==="signup"||mode==="resend"){
+          await emailAction(mode,mode==="signup"?{email,password}:{type:"signup",email});
+          status.textContent="가입한 주소의 받은편지함과 스팸함을 확인하세요. 인증 링크를 연 뒤 로그인해 주세요. 이미 인증했다면 로그인 화면에서 비밀번호 찾기를 이용하세요.";
         }else if(mode==="reset"){
           await api("/auth/v1/user",{password},recovery,"PUT");
           await api("/auth/v1/logout",null,recovery).catch(()=>{});
@@ -74,15 +85,23 @@
         }
         form.remove();
       }catch(err){
+        if(err.code==="email_address_not_authorized"){
+          status.textContent="현재 메일 발송이 프로젝트 팀 주소로 제한되어 있어요. 일반 가입과 비밀번호 찾기는 발송 설정이 끝난 후 이용해 주세요.";
+          return;
+        }
+        if(err.code==="email_not_confirmed"){
+          status.textContent="이메일 인증이 필요해요. 메일이 없다면 아래 ‘인증 메일 다시 받기’를 눌러 주세요.";
+          return;
+        }
         status.textContent=err.message==="429"?"요청이 많아요. 잠시 후 다시 시도해 주세요.":err.message==="recipient"?"관리자 권한과 인증을 마친 가입 이메일을 확인하세요.":mode==="login"?"이메일과 비밀번호, 이메일 인증 여부를 확인하세요.":mode==="reset"?"링크가 만료됐거나 비밀번호를 바꿀 수 없어요. 새 링크를 요청하세요.":"메일 요청에 실패했어요. 발송 설정과 이메일 주소를 확인해 주세요.";
       }finally{btn.disabled=false}
     };
   }
   function loadApp(){
-    const script=document.createElement("script");script.src="backup.js?v=35";
+    const script=document.createElement("script");script.src="backup.js?v=36";
     script.onload=()=>{
-      const app=document.createElement("script");app.src="app.js?v=35";document.body.append(app);
-      const sync=document.createElement("script");sync.src="sync.js?v=35";
+      const app=document.createElement("script");app.src="app.js?v=36";document.body.append(app);
+      const sync=document.createElement("script");sync.src="sync.js?v=36";
       sync.onload=()=>startSync((path,body,method)=>{
         if(!session||root.classList.contains("locked"))throw Error();
         return api("/rest/v1/cm_vault"+path,body,session.access_token,method);
@@ -138,7 +157,7 @@
     }
     if(!user)showExample($("exampleBody"));
     if(recovery){open("reset");return}
-    if(fragment.has("error")){open("request","인증 링크가 만료되었거나 유효하지 않아요.");return}
+    if(fragment.has("error")){open("login","링크가 만료되었거나 유효하지 않아요. 가입 인증은 ‘인증 메일 다시 받기’, 비밀번호 변경은 ‘비밀번호 찾기’를 눌러 주세요.");return}
     if(fragment.get("type")==="signup"&&!user){open("login","이메일 인증을 마쳤어요.");return}
     if(new URLSearchParams(location.search).get("reset")==="done"){
       history.replaceState(null,"",location.pathname);open("login","비밀번호를 변경했어요.");return;
